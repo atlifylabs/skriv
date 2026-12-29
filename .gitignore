@@ -1,0 +1,15 @@
+/target/
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+/android/skriv-ui/build/
+/android/local.properties
+/android/release.keystore
+/android/keystore.properties
+/android/app/src/main/jniLibs/
+/android/app/src/main/rust-gen/
+/crates/skriv-ffi/dist/
+/crates/skriv-ffi/target/
+*.apk
+*.keystore

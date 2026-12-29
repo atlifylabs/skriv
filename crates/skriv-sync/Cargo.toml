@@ -1,0 +1,18 @@
+[package]
+name = "skriv-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+async-channel.workspace = true
+iroh.workspace = true
+log.workspace = true
+skriv-proto.workspace = true
+skriv-store.workspace = true
+rand.workspace = true
+serde_json.workspace = true
+subtle.workspace = true
+tokio.workspace = true
+uuid.workspace = true

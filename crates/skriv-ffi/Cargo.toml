@@ -1,0 +1,19 @@
+[package]
+name = "skriv-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "skriv_ffi"
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+anyhow.workspace = true
+boltffi.workspace = true
+log.workspace = true
+skriv-proto.workspace = true
+skriv-store.workspace = true
+skriv-sync.workspace = true
+tokio.workspace = true
+uuid.workspace = true

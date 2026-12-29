@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skriv — SMS &amp; MMS for Mudita Kompakt</title>
+  <meta name="description" content="Minimal E-Ink SMS and MMS app for the Mudita Kompakt with direct peer-to-peer sync to Windows, macOS, and Linux." />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-subtle: #f2f2f3;
+      --fg: #141416;
+      --fg-muted: #5c5c64;
+      --border: #e5e5e8;
+      --border-strong: #cfcfd5;
+      --accent: #141416;
+      --accent-fg: #ffffff;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.07);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0c0c0e;
+        --surface: #141417;
+        --surface-subtle: #1c1c20;
+        --fg: #f2f2f4;
+        --fg-muted: #9595a0;
+        --border: #232328;
+        --border-strong: #34343c;
+        --accent: #f2f2f4;
+        --accent-fg: #0c0c0e;
+        --shadow: 0 16px 44px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0c0c0e;
+      --surface: #141417;
+      --surface-subtle: #1c1c20;
+      --fg: #f2f2f4;
+      --fg-muted: #9595a0;
+      --border: #232328;
+      --border-strong: #34343c;
+      --accent: #f2f2f4;
+      --accent-fg: #0c0c0e;
+      --shadow: 0 16px 44px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    header {
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 58px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 650;
+      font-size: 15px;
+      letter-spacing: -0.015em;
+    }
+    .brand img {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 14px;
+      color: var(--fg-muted);
+    }
+    .nav-links a:hover { color: var(--fg); }
+    .theme-btn {
+      background: none;
+      color: var(--fg-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-family: var(--mono);
+      cursor: pointer;
+    }
+    .theme-btn:hover { color: var(--fg); border-color: var(--border-strong); }
+
+    /* Intro */
+    .intro {
+      padding: 56px 0 40px;
+    }
+    .intro h1 {
+      font-size: clamp(1.9rem, 3.8vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.15;
+      max-width: 680px;
+      margin-bottom: 16px;
+    }
+    .intro p {
+      font-size: 16px;
+      color: var(--fg-muted);
+      max-width: 620px;
+      margin-bottom: 26px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 550;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--fg);
+      transition: border-color 0.12s ease;
+    }
+    .btn:hover { border-color: var(--fg); }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { opacity: 0.9; border-color: var(--accent); }
+    .meta-line {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    .meta-line a { text-decoration: underline; text-underline-offset: 3px; }
+
+    .demo-frame {
+      margin-top: 36px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      background: #0b0d12;
+    }
+    .demo-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Sections */
+    section {
+      padding: 48px 0;
+      border-top: 1px solid var(--border);
+    }
+    h2 {
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      margin-bottom: 24px;
+    }
+
+    /* Clean feature list */
+    .details-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px 36px;
+    }
+    .detail-item h3 {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .detail-item p {
+      font-size: 14px;
+      color: var(--fg-muted);
+    }
+    .kbd {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--fg);
+    }
+
+    /* Screenshots */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 550;
+      background: none;
+      color: var(--fg-muted);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    .desktop-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 20px;
+    }
+    .phone-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 16px;
+    }
+    .frame-desktop {
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .frame-desktop img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .frame-phone {
+      border-radius: 18px;
+      padding: 8px;
+      background: #141416;
+      border: 1px solid #2e2e34;
+    }
+    .frame-phone img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      background: #ffffff;
+    }
+    figure {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    figcaption {
+      font-size: 13px;
+      color: var(--fg-muted);
+    }
+    .phone-gallery figcaption { text-align: center; }
+    .hidden { display: none !important; }
+
+    /* Downloads */
+    .dl-list {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .dl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dl-row:last-child { border-bottom: none; }
+    .dl-name { font-size: 15px; font-weight: 600; }
+    .dl-meta { font-family: var(--mono); font-size: 12px; color: var(--fg-muted); margin-top: 2px; }
+    .dl-link {
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+    .dl-link:hover { border-color: var(--fg); }
+
+    .checksum {
+      margin-top: 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--fg-muted);
+      word-break: break-all;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0;
+      font-size: 13px;
+      color: var(--fg-muted);
+    }
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    footer a:hover { color: var(--fg); }
+
+    @media (max-width: 720px) {
+      .desktop-gallery { grid-template-columns: 1fr; }
+      .nav-links a.hide-sm { display: none; }
+      .dl-row { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <img src="icon.png" alt="Skriv" />
+        <span>Skriv</span>
+      </a>
+      <nav class="nav-links">
+        <a class="hide-sm" href="#screenshots">Screenshots</a>
+        <a href="#download">Download</a>
+        <a href="https://github.com/kongeskog/skriv">GitHub</a>
+        <button class="theme-btn" id="themeToggle" type="button">Theme</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container intro">
+      <h1>SMS &amp; MMS for Mudita Kompakt, synced to your desktop.</h1>
+      <p>
+        An E-Ink messaging app for the Mudita Kompakt paired directly to a native desktop client for Windows, macOS, and Linux. Scan a QR code once to read and reply from your computer — no accounts or cloud servers.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-android-arm64.apk">Download Kompakt APK</a>
+        <a class="btn" href="#download">Desktop downloads</a>
+        <a class="btn" href="https://github.com/kongeskog/skriv">Source code</a>
+      </div>
+      <div class="meta-line">
+        v0.1.0 · MIT License · <a href="https://github.com/kongeskog/skriv/releases/latest">All releases &amp; checksums</a>
+      </div>
+
+      <div class="demo-frame">
+        <img src="screenshots/crdt-sync.gif" alt="Live draft and message sync between Skriv Desktop and Mudita Kompakt" />
+      </div>
+    </div>
+
+    <section>
+      <div class="container">
+        <h2>Overview</h2>
+        <div class="details-list">
+          <div class="detail-item">
+            <h3>Built for E-Ink</h3>
+            <p>High-contrast monochrome interface designed for the Kompakt display, with no animations and clean scrolling.</p>
+          </div>
+          <div class="detail-item">
+            <h3>Direct peer-to-peer sync</h3>
+            <p>Pair once by QR code. Conversations, photos, read state, pins, mutes, and drafts sync directly between phone and desktop, with an option to stay strictly local.</p>
+          </div>
+          <div class="detail-item">
+            <h3>Live draft handoff</h3>
+            <p>Start writing a reply or attach a photo on one device and pick up right where you left off on the other.</p>
+          </div>
+          <div class="detail-item">
+            <h3>MMS, files, and reactions</h3>
+            <p>Supports group MMS, photo previews, clipboard image paste, file attachments, and clean reaction chips across platforms.</p>
+          </div>
+          <div class="detail-item">
+            <h3>Keyboard-friendly desktop app</h3>
+            <p>Native app with dark, light, and system themes, instant search (<span class="kbd">Ctrl+K</span>, <span class="kbd">Ctrl+F</span>), text zoom, and desktop notifications.</p>
+          </div>
+          <div class="detail-item">
+            <h3>No accounts, no cloud storage</h3>
+            <p>No sign-in, no telemetry, and no server storing your messages. Sync between your phone and desktop is end-to-end encrypted via Iroh, with a toggle to disable relays for direct connections only. Standard SMS/MMS still goes through your carrier.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="container">
+        <h2>Screenshots</h2>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="desktop" type="button">Desktop</button>
+          <button class="tab-btn" data-tab="kompakt" type="button">Mudita Kompakt</button>
+        </div>
+
+        <div id="tab-desktop" class="desktop-gallery">
+          <figure>
+            <div class="frame-desktop"><img src="screenshots/desktop-dark.png" alt="Desktop Dark Mode" loading="lazy" /></div>
+            <figcaption>Dark mode</figcaption>
+          </figure>
+          <figure>
+            <div class="frame-desktop"><img src="screenshots/desktop-light.png" alt="Desktop Light Mode" loading="lazy" /></div>
+            <figcaption>Light mode &amp; group MMS</figcaption>
+          </figure>
+          <figure>
+            <div class="frame-desktop"><img src="screenshots/desktop-search.png" alt="Desktop Search" loading="lazy" /></div>
+            <figcaption>Search (<span class="kbd">Ctrl+K</span>)</figcaption>
+          </figure>
+          <figure>
+            <div class="frame-desktop"><img src="screenshots/desktop-settings.png" alt="Desktop Settings" loading="lazy" /></div>
+            <figcaption>Settings</figcaption>
+          </figure>
+        </div>
+
+        <div id="tab-kompakt" class="phone-gallery hidden">
+          <figure>
+            <div class="frame-phone"><img src="screenshots/kompakt-inbox.png" alt="Kompakt Inbox" loading="lazy" /></div>
+            <figcaption>Inbox</figcaption>
+          </figure>
+          <figure>
+            <div class="frame-phone"><img src="screenshots/kompakt-chat.png" alt="Kompakt Conversation" loading="lazy" /></div>
+            <figcaption>Conversation</figcaption>
+          </figure>
+          <figure>
+            <div class="frame-phone"><img src="screenshots/kompakt-group.png" alt="Kompakt Group MMS" loading="lazy" /></div>
+            <figcaption>Group MMS</figcaption>
+          </figure>
+          <figure>
+            <div class="frame-phone"><img src="screenshots/kompakt-sync.png" alt="Kompakt Desktop Sync" loading="lazy" /></div>
+            <figcaption>Desktop sync</figcaption>
+          </figure>
+          <figure>
+            <div class="frame-phone"><img src="screenshots/kompakt-settings.png" alt="Kompakt Settings" loading="lazy" /></div>
+            <figcaption>Settings</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="container">
+        <h2>Download · v0.1.0</h2>
+
+        <div class="dl-list">
+          <div class="dl-row">
+            <div>
+              <div class="dl-name">Mudita Kompakt</div>
+              <div class="dl-meta">Android 12+ · arm64-v8a</div>
+            </div>
+            <a class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-android-arm64.apk">skriv-0.1.0-android-arm64.apk</a>
+          </div>
+          <div class="dl-row">
+            <div>
+              <div class="dl-name">Windows</div>
+              <div class="dl-meta">Windows 10/11 · x86_64</div>
+            </div>
+            <a class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-windows-x86_64.exe">skriv-0.1.0-windows-x86_64.exe</a>
+          </div>
+          <div class="dl-row">
+            <div>
+              <div class="dl-name">macOS</div>
+              <div class="dl-meta">Apple Silicon · arm64 DMG</div>
+            </div>
+            <a class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-macos-arm64.dmg">skriv-0.1.0-macos-arm64.dmg</a>
+          </div>
+          <div class="dl-row">
+            <div>
+              <div class="dl-name">Linux</div>
+              <div class="dl-meta">x86_64 · Wayland / X11</div>
+            </div>
+            <a class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-linux-x86_64.tar.gz">skriv-0.1.0-linux-x86_64.tar.gz</a>
+          </div>
+        </div>
+
+        <div class="checksum">
+          APK SHA-256: eebb4616114ab436ae87a5602a6f648e2250b838763099a9aba571204e8ca3ad
+        </div>
+        <div class="checksum">
+          macOS note (unsigned build): on first launch, allow Skriv in System Settings → Privacy &amp; Security → Open Anyway
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>Skriv</span>
+      <span><a href="https://github.com/kongeskog/skriv">github.com/kongeskog/skriv</a> · MIT License</span>
+    </div>
+  </footer>
+
+  <script>
+    const root = document.documentElement;
+    const toggle = document.getElementById('themeToggle');
+    toggle.addEventListener('click', () => {
+      const dark = root.dataset.theme === 'dark' ||
+        (!root.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      root.dataset.theme = dark ? 'light' : 'dark';
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        document.getElementById('tab-desktop').classList.toggle('hidden', target !== 'desktop');
+        document.getElementById('tab-kompakt').classList.toggle('hidden', target !== 'kompakt');
+      });
+    });
+  </script>
+</body>
+</html>
