@@ -409,12 +409,20 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    LaunchedEffect(threads.size, syncState.running) {
+                        if (threads.isNotEmpty() && syncState.running) {
+                            SkrivSyncService.loadAllDrafts(threads.map { it.id })
+                        }
+                    }
+
                     val activeThreads = remember(threads) { threads.filter { !it.archived } }
                     val archivedThreads = remember(threads) { threads.filter { it.archived } }
 
                     when (val route = current) {
                         is Route.List -> ConversationListScreen(
                             threads = activeThreads,
+                            drafts = drafts,
+                            draftAttachments = draftAttachments,
                             archivedCount = archivedThreads.size,
                             desktopConnectedCount = syncState.connectedCount,
                             isDefaultSmsApp = isDefaultSmsApp || defaultBannerDismissed,
@@ -430,6 +438,8 @@ class MainActivity : ComponentActivity() {
                         )
                         is Route.Archived -> ConversationListScreen(
                             threads = archivedThreads,
+                            drafts = drafts,
+                            draftAttachments = draftAttachments,
                             onOpenThread = { push(Route.Chat(it.id)) },
                             onBack = { pop() },
                             onLongPressThread = { push(Route.ChatActions(it.id)) },

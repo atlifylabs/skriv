@@ -168,6 +168,94 @@ object SkrivIcons {
         moveTo(7f, 10f); lineTo(12f, 15f); lineTo(17f, 10f)
         moveTo(5f, 19f); lineTo(19f, 19f)
     }
+    val Bell = lineIcon("Notifications") {
+        moveTo(10.27f, 21f)
+        arcToRelative(2f, 2f, 0f, false, false, 3.46f, 0f)
+        moveTo(3.26f, 15.33f)
+        arcToRelative(1f, 1f, 0f, false, false, 0.74f, 1.67f)
+        horizontalLineTo(20f)
+        arcToRelative(1f, 1f, 0f, false, false, 0.74f, -1.67f)
+        curveTo(19.41f, 13.96f, 18f, 12.5f, 18f, 8f)
+        arcToRelative(6f, 6f, 0f, false, false, -12f, 0f)
+        curveTo(6f, 12.5f, 4.59f, 13.96f, 3.26f, 15.33f)
+        close()
+    }
+    val Pin = lineIcon("Pin") {
+        moveTo(12f, 17f); verticalLineTo(22f)
+        moveTo(9f, 10.76f)
+        arcToRelative(2f, 2f, 0f, false, true, -1.11f, 1.79f)
+        lineToRelative(-1.78f, 0.9f)
+        arcTo(2f, 2f, 0f, false, false, 5f, 15.24f)
+        verticalLineTo(16f)
+        arcToRelative(1f, 1f, 0f, false, false, 1f, 1f)
+        horizontalLineTo(18f)
+        arcToRelative(1f, 1f, 0f, false, false, 1f, -1f)
+        verticalLineToRelative(-0.76f)
+        arcToRelative(2f, 2f, 0f, false, false, -1.11f, -1.79f)
+        lineToRelative(-1.78f, -0.9f)
+        arcTo(2f, 2f, 0f, false, true, 15f, 10.76f)
+        verticalLineTo(7f)
+        arcToRelative(1f, 1f, 0f, false, true, 1f, -1f)
+        arcToRelative(2f, 2f, 0f, false, false, 0f, -4f)
+        horizontalLineTo(8f)
+        arcToRelative(2f, 2f, 0f, false, false, 0f, 4f)
+        arcToRelative(1f, 1f, 0f, false, true, 1f, 1f)
+        close()
+    }
+    val Archive = lineIcon("Archive") {
+        moveTo(3f, 3f); horizontalLineTo(21f)
+        arcToRelative(1f, 1f, 0f, false, true, 1f, 1f)
+        verticalLineTo(7f)
+        arcToRelative(1f, 1f, 0f, false, true, -1f, 1f)
+        horizontalLineTo(3f)
+        arcToRelative(1f, 1f, 0f, false, true, -1f, -1f)
+        verticalLineTo(4f)
+        arcToRelative(1f, 1f, 0f, false, true, 1f, -1f)
+        close()
+        moveTo(4f, 8f); verticalLineTo(19f)
+        arcToRelative(2f, 2f, 0f, false, false, 2f, 2f)
+        horizontalLineTo(18f)
+        arcToRelative(2f, 2f, 0f, false, false, 2f, -2f)
+        verticalLineTo(8f)
+        moveTo(10f, 12f); horizontalLineTo(14f)
+    }
+    val Trash = lineIcon("Delete") {
+        moveTo(3f, 6f); horizontalLineTo(21f)
+        moveTo(19f, 6f); verticalLineTo(20f)
+        arcToRelative(2f, 2f, 0f, false, true, -2f, 2f)
+        horizontalLineTo(7f)
+        arcToRelative(2f, 2f, 0f, false, true, -2f, -2f)
+        verticalLineTo(6f)
+        moveTo(8f, 6f); verticalLineTo(4f)
+        arcToRelative(2f, 2f, 0f, false, true, 2f, -2f)
+        horizontalLineTo(14f)
+        arcToRelative(2f, 2f, 0f, false, true, 2f, 2f)
+        verticalLineTo(6f)
+        moveTo(10f, 11f); verticalLineTo(17f)
+        moveTo(14f, 11f); verticalLineTo(17f)
+    }
+    val Person = lineIcon("Participant") {
+        circle(12f, 7f, 4f)
+        moveTo(19f, 21f); verticalLineTo(19f)
+        arcToRelative(4f, 4f, 0f, false, false, -4f, -4f)
+        horizontalLineTo(9f)
+        arcToRelative(4f, 4f, 0f, false, false, -4f, 4f)
+        verticalLineTo(21f)
+    }
+    val Mail = lineIcon("Unread") {
+        moveTo(4f, 4f); horizontalLineTo(20f)
+        arcToRelative(2f, 2f, 0f, false, true, 2f, 2f)
+        verticalLineTo(18f)
+        arcToRelative(2f, 2f, 0f, false, true, -2f, 2f)
+        horizontalLineTo(4f)
+        arcToRelative(2f, 2f, 0f, false, true, -2f, -2f)
+        verticalLineTo(6f)
+        arcToRelative(2f, 2f, 0f, false, true, 2f, -2f)
+        close()
+        moveTo(22f, 7f); lineTo(13.03f, 12.7f)
+        arcToRelative(1.94f, 1.94f, 0f, false, true, -2.06f, 0f)
+        lineTo(2f, 7f)
+    }
     val Mute = lineIcon("Muted") {
         moveTo(8.7f, 3.8f)
         arcToRelative(6f, 6f, 0f, false, true, 9.3f, 5f)
@@ -338,12 +426,13 @@ fun DottedDivider() {
     }
 }
 
-/** Fixed-height 72dp list row matching Still. */
+/** Fixed-height 72dp list row matching Still, with optional leading icon. */
 @Composable
 fun ListRow(
     title: String,
     detail: String? = null,
     bold: Boolean = true,
+    icon: ImageVector? = null,
     onClick: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
@@ -355,6 +444,14 @@ fun ListRow(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 14.dp).size(24.dp),
+                tint = Color.Black,
+            )
+        }
         Column(Modifier.weight(1f)) {
             TextMMD(
                 title,
@@ -378,14 +475,14 @@ fun ListRow(
 }
 
 @Composable
-fun NavRow(title: String, detail: String? = null, onClick: () -> Unit) =
-    ListRow(title, detail, onClick = onClick) {
+fun NavRow(title: String, detail: String? = null, onClick: () -> Unit, icon: ImageVector? = null) =
+    ListRow(title, detail, icon = icon, onClick = onClick) {
         Icon(SkrivIcons.Chevron, null, Modifier.size(24.dp), tint = Color.Black)
     }
 
 @Composable
-fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) =
-    ListRow(title, onClick = { onChange(!checked) }) {
+fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, icon: ImageVector? = null) =
+    ListRow(title, icon = icon, onClick = { onChange(!checked) }) {
         SwitchMMD(checked = checked, onCheckedChange = onChange)
     }
 

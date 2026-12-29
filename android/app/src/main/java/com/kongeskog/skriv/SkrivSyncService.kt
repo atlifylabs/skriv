@@ -236,6 +236,7 @@ class SkrivSyncService : Service() {
                 val directOnly = SkrivApp.instance.prefs.getBoolean(SkrivApp.KEY_DIRECT_ONLY, false)
                 created.startSyncWithMode(directOnly)
                 pushSnapshotNow()
+                loadAllDraftsInternal(created)
                 pushBatteryStatus()
                 refreshUiSyncState(running = true)
             }.onFailure { e ->
@@ -558,6 +559,46 @@ class SkrivSyncService : Service() {
             val svc = activeService ?: return
             svc.scope.launch {
                 runCatching { svc.node?.clearDraft(threadId) }
+            }
+        }
+
+        fun loadAllDrafts(threadIds: List<Long>) {
+            val svc = activeService ?: return
+            val n = svc.node ?: return
+            svc.scope.launch {
+                loadDraftsForThreads(n, threadIds)
+            }
+        }
+
+        private fun loadAllDraftsInternal(n: SkrivNode) {
+            runCatching {
+                val ids = SkrivApp.instance.repo.loadThreads().map { it.id }
+                loadDraftsForThreads(n, ids)
+            }
+        }
+
+        private fun loadDraftsForThreads(n: SkrivNode, threadIds: List<Long>) {
+            val textUpdates = LinkedHashMap<Long, String>()
+            val attUpdates = LinkedHashMap<Long, List<UiDraftAttachment>>()
+            val curText = draftsFlow.value
+            val curAtts = draftAttachmentsFlow.value
+            for (tid in threadIds) {
+                val state = runCatching { n.getDraftState(tid) }.getOrNull() ?: continue
+                if (state.text.isNotEmpty() && curText[tid].isNullOrEmpty()) {
+                    textUpdates[tid] = state.text
+                }
+                val uiAtts = state.attachments.map {
+                    UiDraftAttachment(it.id, it.mimeType, it.filename, it.sizeBytes)
+                }
+                if (uiAtts.isNotEmpty() && curAtts[tid].isNullOrEmpty()) {
+                    attUpdates[tid] = uiAtts
+                }
+            }
+            if (textUpdates.isNotEmpty()) {
+                draftsFlow.value = draftsFlow.value + textUpdates
+            }
+            if (attUpdates.isNotEmpty()) {
+                draftAttachmentsFlow.value = draftAttachmentsFlow.value + attUpdates
             }
         }
 

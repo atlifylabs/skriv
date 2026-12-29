@@ -61,7 +61,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +89,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ConversationListScreen(
     threads: List<UiThread>,
+    drafts: Map<Long, String> = emptyMap(),
+    draftAttachments: Map<Long, List<UiDraftAttachment>> = emptyMap(),
     archivedCount: Int = 0,
     desktopConnectedCount: Int = 0,
     isDefaultSmsApp: Boolean = true,
@@ -148,6 +154,14 @@ fun ConversationListScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(Modifier.width(8.dp))
+                            if (thread.pinned) {
+                                Icon(
+                                    SkrivIcons.Pin,
+                                    "Pinned",
+                                    Modifier.padding(end = 6.dp).size(15.dp),
+                                    tint = Color.Black,
+                                )
+                            }
                             if (thread.muted) {
                                 Icon(
                                     SkrivIcons.Mute,
@@ -166,7 +180,29 @@ fun ConversationListScreen(
                             }
                             TextMMD(thread.timeLabel, style = MaterialTheme.typography.bodySmall)
                         }
-                        if (thread.snippet.isNotBlank()) {
+                        val draftText = drafts[thread.id]?.trim().orEmpty()
+                        val draftAtts = draftAttachments[thread.id].orEmpty()
+                        val draftSummary = when {
+                            draftText.isNotEmpty() -> draftText.replace('\n', ' ')
+                            draftAtts.size == 1 -> if (draftAtts[0].mimeType.startsWith("image/")) "Photo" else draftAtts[0].filename
+                            draftAtts.size > 1 -> "${draftAtts.size} attachments"
+                            else -> null
+                        }
+                        if (draftSummary != null) {
+                            TextMMD(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                        append("Draft: ")
+                                    }
+                                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                                        append(draftSummary)
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else if (thread.snippet.isNotBlank()) {
                             TextMMD(
                                 thread.snippet,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -917,13 +953,29 @@ fun ThreadDetailsScreen(
         LazyColumn(Modifier.fillMaxSize()) {
             item(key = "controls") {
                 if (singleNumber != null && onCall != null) {
-                    ListRow("Call", singleNumber, onClick = { onCall(singleNumber) })
+                    ListRow("Call", singleNumber, icon = SkrivIcons.Phone, onClick = { onCall(singleNumber) })
                 }
-                SwitchRow("Mute", thread.muted, onToggleMute)
-                SwitchRow("Pin", thread.pinned, onTogglePin)
-                SwitchRow("Archive", thread.archived, onToggleArchive)
+                SwitchRow(
+                    title = "Mute",
+                    checked = thread.muted,
+                    icon = if (thread.muted) SkrivIcons.Mute else SkrivIcons.Bell,
+                    onChange = onToggleMute,
+                )
+                SwitchRow(
+                    title = "Pin",
+                    checked = thread.pinned,
+                    icon = SkrivIcons.Pin,
+                    onChange = onTogglePin,
+                )
+                SwitchRow(
+                    title = "Archive",
+                    checked = thread.archived,
+                    icon = SkrivIcons.Archive,
+                    onChange = onToggleArchive,
+                )
                 ListRow(
                     title = if (confirming) "Tap again to delete" else "Delete conversation",
+                    icon = SkrivIcons.Trash,
                     onClick = {
                         if (confirming) onDeleteThread() else confirming = true
                     },
@@ -935,12 +987,17 @@ fun ThreadDetailsScreen(
                     ListRow(
                         title = r,
                         bold = false,
+                        icon = SkrivIcons.Person,
                         onClick = if (callable && onCall != null) {
                             { onCall(r) }
                         } else {
                             null
                         },
-                    )
+                    ) {
+                        if (callable && onCall != null) {
+                            Icon(SkrivIcons.Phone, "Call", Modifier.size(22.dp), tint = Color.Black)
+                        }
+                    }
                 }
             }
         }
@@ -1569,13 +1626,30 @@ fun ChatActionsScreen(
     val unread = thread.unreadCount > 0
     SkrivScreen(title = thread.title, onBack = onBack) {
         if (!thread.archived) {
-            ListRow(if (unread) "Mark read" else "Mark unread", onClick = onToggleRead)
-            ListRow(if (thread.pinned) "Unpin chat" else "Pin chat", onClick = onTogglePin)
-            ListRow(if (thread.muted) "Unmute" else "Mute", onClick = onToggleMute)
+            ListRow(
+                title = if (unread) "Mark read" else "Mark unread",
+                icon = if (unread) SkrivIcons.Check else SkrivIcons.Mail,
+                onClick = onToggleRead,
+            )
+            ListRow(
+                title = if (thread.pinned) "Unpin chat" else "Pin chat",
+                icon = SkrivIcons.Pin,
+                onClick = onTogglePin,
+            )
+            ListRow(
+                title = if (thread.muted) "Unmute" else "Mute",
+                icon = if (thread.muted) SkrivIcons.Bell else SkrivIcons.Mute,
+                onClick = onToggleMute,
+            )
         }
-        ListRow(if (thread.archived) "Unarchive" else "Archive", onClick = onToggleArchive)
+        ListRow(
+            title = if (thread.archived) "Unarchive" else "Archive",
+            icon = SkrivIcons.Archive,
+            onClick = onToggleArchive,
+        )
         ListRow(
             title = if (deleting) "Tap again to delete" else "Delete",
+            icon = SkrivIcons.Trash,
             onClick = { if (deleting) onDelete() else deleting = true },
         )
     }
