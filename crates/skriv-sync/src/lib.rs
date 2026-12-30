@@ -9,10 +9,36 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
-use iroh::SecretKey;
+use iroh::{RelayMap, RelayMode, RelayUrl, SecretKey};
 
 pub use client::{ConnectionState, DesktopCommand, DesktopEvent, SkrivDesktopEngine};
 pub use server::{PairingSession, PhoneBridge, SkrivSyncServer, ServerConfig, SyncStatus};
+
+/// Default Atlify-hosted Iroh relay servers (US West + EU Central).
+/// Override with `ATLIFY_RELAYS` (comma-separated HTTPS relay URLs) for testing or custom relays.
+pub const ATLIFY_RELAY_URLS: &[&str] = &[
+    "https://relay-us-west.atlify.com",
+    "https://relay-eu-central.atlify.com",
+];
+
+/// Returns a `RelayMode::Custom` using the Atlify relay cluster (or `ATLIFY_RELAYS` if set).
+pub fn atlify_relay_mode() -> RelayMode {
+    let urls: Vec<RelayUrl> = std::env::var("ATLIFY_RELAYS")
+        .ok()
+        .map(|raw| {
+            raw.split(',')
+                .filter_map(|s| s.trim().parse::<RelayUrl>().ok())
+                .collect::<Vec<_>>()
+        })
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| {
+            ATLIFY_RELAY_URLS
+                .iter()
+                .map(|u| u.parse::<RelayUrl>().expect("valid built-in Atlify relay URL"))
+                .collect()
+        });
+    RelayMode::Custom(RelayMap::from_iter(urls))
+}
 
 pub fn now_ms() -> i64 {
     SystemTime::now()
@@ -496,5 +522,19 @@ mod integration_tests {
         let _ = std::fs::remove_dir_all(&phone_dir);
         let _ = std::fs::remove_dir_all(&desk_dir);
         Ok(())
+    }
+
+    #[test]
+    fn atlify_relay_mode_uses_both_regions() {
+        let iroh::RelayMode::Custom(map) = crate::atlify_relay_mode() else {
+            panic!("expected RelayMode::Custom");
+        };
+        let urls: Vec<String> = map
+            .urls::<Vec<_>>()
+            .into_iter()
+            .map(|u| u.to_string())
+            .collect();
+        assert!(urls.iter().any(|u| u.contains("relay-us-west.atlify.com")));
+        assert!(urls.iter().any(|u| u.contains("relay-eu-central.atlify.com")));
     }
 }

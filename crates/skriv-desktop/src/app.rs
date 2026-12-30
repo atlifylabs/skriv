@@ -8454,7 +8454,10 @@ impl SkrivDesktopApp {
                                                         .font_family(MONO_FONT_FAMILY)
                                                         .text_size(rems(10.5 / 16.))
                                                         .text_color(p.fg_muted)
-                                                        .child("Skriv 0.1.0"),
+                                                        .child(concat!(
+                                                            "Skriv ",
+                                                            env!("CARGO_PKG_VERSION")
+                                                        )),
                                                 )
                                                 .child({
                                                     let id_copied = self.is_copied("copy-desktop-id");

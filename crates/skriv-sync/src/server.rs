@@ -136,7 +136,7 @@ impl SkrivSyncServer {
                 let mut builder = if use_n0 && direct_only {
                     Endpoint::builder(presets::N0DisableRelay)
                 } else if use_n0 {
-                    Endpoint::builder(presets::N0)
+                    Endpoint::builder(presets::N0).relay_mode(crate::atlify_relay_mode())
                 } else {
                     Endpoint::builder(presets::Minimal)
                 }

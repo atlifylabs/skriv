@@ -198,6 +198,7 @@ async fn bind_desktop_endpoint(
             .context("bind desktop iroh N0DisableRelay endpoint")?
     } else if use_n0_preset {
         Endpoint::builder(presets::N0)
+            .relay_mode(crate::atlify_relay_mode())
             .secret_key(sk)
             .transport_config(transport)
             .bind()

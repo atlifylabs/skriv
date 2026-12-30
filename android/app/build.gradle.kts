@@ -17,8 +17,8 @@ android {
         applicationId = "com.kongeskog.skriv"
         minSdk = 31
         targetSdk = 31
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         manifestPlaceholders["appLabel"] = "Skriv"
         ndk {
             abiFilters += if (project.hasProperty("emulator")) {
