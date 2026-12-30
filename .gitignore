@@ -13,3 +13,4 @@
 /crates/skriv-ffi/target/
 *.apk
 *.keystore
+.env.local

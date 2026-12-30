@@ -4,6 +4,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [ -f .env.local ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env.local
+  set +a
+fi
+
 PROFILE="${1:-debug}"
 RUN="${2:-run}"
 TARGET=x86_64-pc-windows-msvc

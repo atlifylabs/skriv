@@ -103,6 +103,7 @@ jobs:
         env:
           SKRIV_KEYSTORE_B64: ${{ secrets.SKRIV_KEYSTORE_B64 }}
           SKRIV_KEYSTORE_PASSWORD: ${{ secrets.SKRIV_KEYSTORE_PASSWORD }}
+          ATLIFY_RELAY_TOKEN: ${{ secrets.ATLIFY_RELAY_TOKEN }}
           VER: ${{ needs.meta.outputs.ver }}
         run: |
           (cd crates/skriv-ffi && boltffi pack android --release)
@@ -137,6 +138,7 @@ jobs:
       - name: Build Skriv Desktop (Windows)
         shell: pwsh
         env:
+          ATLIFY_RELAY_TOKEN: ${{ secrets.ATLIFY_RELAY_TOKEN }}
           VER: ${{ needs.meta.outputs.ver }}
         run: |
           cargo build --release -p skriv-desktop
@@ -165,6 +167,7 @@ jobs:
 
       - name: Build Skriv Desktop (macOS Apple Silicon)
         env:
+          ATLIFY_RELAY_TOKEN: ${{ secrets.ATLIFY_RELAY_TOKEN }}
           VER: ${{ needs.meta.outputs.ver }}
         run: |
           cargo build --release --target aarch64-apple-darwin -p skriv-desktop
@@ -243,6 +246,7 @@ jobs:
 
       - name: Build Skriv Desktop (Linux)
         env:
+          ATLIFY_RELAY_TOKEN: ${{ secrets.ATLIFY_RELAY_TOKEN }}
           VER: ${{ needs.meta.outputs.ver }}
         run: |
           cargo build --release -p skriv-desktop
