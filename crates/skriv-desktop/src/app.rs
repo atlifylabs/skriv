@@ -102,8 +102,6 @@ pub struct SkrivDesktopApp {
     dark_mode: bool,
     ui_scale: f32,
     direct_only: bool,
-    custom_relay: String,
-    custom_relay_feedback: Option<(bool, String)>,
     notifications_enabled: bool,
     window_active: bool,
     notif_click_tx: async_channel::Sender<i64>,
@@ -159,7 +157,6 @@ pub struct SkrivDesktopApp {
     composer_input: Entity<TextareaState>,
     new_msg_input: Entity<TextareaState>,
     ticket_input: Entity<InputState>,
-    custom_relay_input: Entity<InputState>,
     device_name_input: Entity<InputState>,
     new_recipient_input: Entity<InputState>,
 
@@ -194,15 +191,6 @@ impl SkrivDesktopApp {
                 .auto_grow(1, 6)
         });
         let ticket_input = cx.new(|cx| InputState::new(window, cx).placeholder("skriv-pair:…"));
-        let initial_custom_relay = engine.custom_relay();
-        let initial_custom_relay_for_input = initial_custom_relay.clone();
-        let custom_relay_input = cx.new(|cx| {
-            let mut st = InputState::new(window, cx).placeholder("https://relay.example.com");
-            if !initial_custom_relay_for_input.is_empty() {
-                st.set_value(initial_custom_relay_for_input, window, cx);
-            }
-            st
-        });
         let device_name_input = cx.new(|cx| {
             let mut st = InputState::new(window, cx).placeholder("Device name");
             st.set_value(default_device_name(), window, cx);
@@ -275,22 +263,6 @@ impl SkrivDesktopApp {
                 if let InputEvent::PressEnter { .. } = ev {
                     this.start_pairing(window, cx);
                 }
-            },
-        ));
-        subs.push(cx.subscribe_in(
-            &custom_relay_input,
-            window,
-            |this, _, ev: &InputEvent, window, cx| match ev {
-                InputEvent::PressEnter { .. } => {
-                    this.apply_custom_relay(window, cx);
-                }
-                InputEvent::Change => {
-                    if this.custom_relay_feedback.is_some() {
-                        this.custom_relay_feedback = None;
-                        cx.notify();
-                    }
-                }
-                _ => {}
             },
         ));
         subs.push(cx.subscribe_in(
@@ -427,8 +399,6 @@ impl SkrivDesktopApp {
             dark_mode: initial_dark,
             ui_scale: initial_scale,
             direct_only: initial_direct_only,
-            custom_relay: initial_custom_relay,
-            custom_relay_feedback: None,
             notifications_enabled: initial_notifications,
             window_active: initial_window_active,
             notif_click_tx,
@@ -480,7 +450,6 @@ impl SkrivDesktopApp {
             composer_input,
             new_msg_input,
             ticket_input,
-            custom_relay_input,
             device_name_input,
             new_recipient_input,
             _subscriptions: subs,
@@ -590,47 +559,6 @@ impl SkrivDesktopApp {
         self.rt.spawn(async move {
             if let Err(err) = engine.set_direct_only(next).await {
                 log::warn!("set_direct_only failed: {err:#}");
-            }
-        });
-        cx.notify();
-    }
-
-    fn apply_custom_relay(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        let raw = self.custom_relay_input.read(cx).value().trim().to_string();
-        match skriv_sync::parse_custom_relay_urls(&raw) {
-            Ok(urls) => {
-                self.custom_relay = raw.clone();
-                self.custom_relay_feedback = Some((
-                    false,
-                    if urls.is_empty() {
-                        "Using default Atlify relays".to_string()
-                    } else {
-                        "Custom relay saved".to_string()
-                    },
-                ));
-                let engine = self.engine.clone();
-                self.rt.spawn(async move {
-                    if let Err(err) = engine.set_custom_relay(&raw).await {
-                        log::warn!("set_custom_relay failed: {err:#}");
-                    }
-                });
-            }
-            Err(msg) => {
-                self.custom_relay_feedback = Some((true, msg));
-            }
-        }
-        cx.notify();
-    }
-
-    fn reset_custom_relay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.custom_relay_input
-            .update(cx, |st, cx| st.set_value("", window, cx));
-        self.custom_relay.clear();
-        self.custom_relay_feedback = Some((false, "Restored default Atlify relays".to_string()));
-        let engine = self.engine.clone();
-        self.rt.spawn(async move {
-            if let Err(err) = engine.set_custom_relay("").await {
-                log::warn!("reset custom_relay failed: {err:#}");
             }
         });
         cx.notify();
@@ -7757,6 +7685,384 @@ impl SkrivDesktopApp {
                     ConnectionState::Unpaired => (p.fg_muted, "Not paired".into()),
                 };
 
+                let general_section = div()
+                    .flex()
+                    .flex_col()
+                    .gap_1p5()
+                    .child(
+                        div()
+                            .px_1()
+                            .font_family(MONO_FONT_FAMILY)
+                            .text_size(rems(10.5 / 16.))
+                            .text_color(p.fg_muted)
+                            .child("GENERAL"),
+                    )
+                    .child(
+                        div()
+                            .rounded(px(10.))
+                            .bg(p.bg_canvas)
+                            .border_1()
+                            .border_color(p.border_hairline)
+                            .overflow_hidden()
+                            .flex()
+                            .flex_col()
+                            // Appearance row
+                            .child(
+                                div()
+                                    .px_3p5()
+                                    .py_2p5()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(p.fg_primary)
+                                            .child("Appearance"),
+                                    )
+                                    .child(
+                                        div()
+                                            .p_0p5()
+                                            .rounded(px(7.))
+                                            .bg(p.bg_surface)
+                                            .border_1()
+                                            .border_color(p.border_hairline)
+                                            .flex()
+                                            .items_center()
+                                            .gap_0p5()
+                                            .children(
+                                                [
+                                                    ("pref-system", ThemePreference::System),
+                                                    ("pref-dark", ThemePreference::Dark),
+                                                    ("pref-light", ThemePreference::Light),
+                                                ]
+                                                .into_iter()
+                                                .map(|(id, pref)| {
+                                                    let active = self.theme_pref == pref;
+                                                    let fh = self.focus_for(id, cx);
+                                                    div()
+                                                        .id(id)
+                                                        .track_focus(&fh)
+                                                        .cursor_pointer()
+                                                        .px_2p5()
+                                                        .py_0p5()
+                                                        .rounded(px(5.))
+                                                        .border_1()
+                                                        .border_color(gpui_kit::transparent_black())
+                                                        .bg(if active {
+                                                            p.bg_surface_selected
+                                                        } else {
+                                                            gpui_kit::transparent_black()
+                                                        })
+                                                        .focus_visible(focus_ring(p))
+                                                        .text_xs()
+                                                        .text_color(if active {
+                                                            p.fg_primary
+                                                        } else {
+                                                            p.fg_muted
+                                                        })
+                                                        .on_click(cx.listener(
+                                                            move |this, _, window, cx| {
+                                                                this.set_theme_preference(
+                                                                    pref, window, cx,
+                                                                );
+                                                            },
+                                                        ))
+                                                        .on_key_down(cx.listener(
+                                                            move |this,
+                                                                  ev: &KeyDownEvent,
+                                                                  window,
+                                                                  cx| {
+                                                                if is_activate_key(ev) {
+                                                                    this.set_theme_preference(
+                                                                        pref, window, cx,
+                                                                    );
+                                                                    cx.stop_propagation();
+                                                                }
+                                                            },
+                                                        ))
+                                                        .child(pref.label())
+                                                }),
+                                            ),
+                                    ),
+                            )
+                            .child(div().w_full().h(px(1.)).bg(p.border_hairline))
+                            // Text size / Zoom row (80%–150%)
+                            .child({
+                                let zoom_pct = (self.ui_scale * 100.0).round() as i32;
+                                let at_min = self.ui_scale <= theme::MIN_UI_SCALE + 0.001;
+                                let at_max = self.ui_scale >= theme::MAX_UI_SCALE - 0.001;
+                                div()
+                                    .px_3p5()
+                                    .py_2p5()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(p.fg_primary)
+                                            .child("Text size"),
+                                    )
+                                    .child(
+                                        div()
+                                            .p_0p5()
+                                            .rounded(px(7.))
+                                            .bg(p.bg_surface)
+                                            .border_1()
+                                            .border_color(p.border_hairline)
+                                            .flex()
+                                            .items_center()
+                                            .gap_0p5()
+                                            .child(
+                                                div()
+                                                    .id("pref-zoom-out")
+                                                    .track_focus(
+                                                        &self.focus_for("pref-zoom-out", cx),
+                                                    )
+                                                    .when(!at_min, |el| el.cursor_pointer())
+                                                    .px_2()
+                                                    .py_0p5()
+                                                    .rounded(px(5.))
+                                                    .border_1()
+                                                    .border_color(gpui_kit::transparent_black())
+                                                    .hover(move |s| {
+                                                        if at_min {
+                                                            s
+                                                        } else {
+                                                            s.bg(p.bg_surface_hover)
+                                                        }
+                                                    })
+                                                    .focus_visible(focus_ring(p))
+                                                    .tooltip(tip("Zoom out (Ctrl+-)"))
+                                                    .text_xs()
+                                                    .font_family(MONO_FONT_FAMILY)
+                                                    .text_color(if at_min {
+                                                        p.fg_muted
+                                                    } else {
+                                                        p.fg_primary
+                                                    })
+                                                    .on_click(cx.listener(|this, _, window, cx| {
+                                                        this.adjust_ui_scale(-0.1, window, cx);
+                                                    }))
+                                                    .on_key_down(cx.listener(
+                                                        |this, ev: &KeyDownEvent, window, cx| {
+                                                            if is_activate_key(ev) {
+                                                                this.adjust_ui_scale(
+                                                                    -0.1, window, cx,
+                                                                );
+                                                                cx.stop_propagation();
+                                                            }
+                                                        },
+                                                    ))
+                                                    .child("−"),
+                                            )
+                                            .child(
+                                                div()
+                                                    .id("pref-zoom-reset")
+                                                    .track_focus(
+                                                        &self.focus_for("pref-zoom-reset", cx),
+                                                    )
+                                                    .cursor_pointer()
+                                                    .px_2()
+                                                    .py_0p5()
+                                                    .rounded(px(5.))
+                                                    .border_1()
+                                                    .border_color(gpui_kit::transparent_black())
+                                                    .hover(move |s| s.bg(p.bg_surface_hover))
+                                                    .focus_visible(focus_ring(p))
+                                                    .tooltip(tip("Reset to 100% (Ctrl+0)"))
+                                                    .font_family(MONO_FONT_FAMILY)
+                                                    .text_xs()
+                                                    .text_color(p.fg_primary)
+                                                    .on_click(cx.listener(|this, _, window, cx| {
+                                                        this.set_ui_scale(1.0, window, cx);
+                                                    }))
+                                                    .on_key_down(cx.listener(
+                                                        |this, ev: &KeyDownEvent, window, cx| {
+                                                            if is_activate_key(ev) {
+                                                                this.set_ui_scale(1.0, window, cx);
+                                                                cx.stop_propagation();
+                                                            }
+                                                        },
+                                                    ))
+                                                    .child(format!("{zoom_pct}%")),
+                                            )
+                                            .child(
+                                                div()
+                                                    .id("pref-zoom-in")
+                                                    .track_focus(
+                                                        &self.focus_for("pref-zoom-in", cx),
+                                                    )
+                                                    .when(!at_max, |el| el.cursor_pointer())
+                                                    .px_2()
+                                                    .py_0p5()
+                                                    .rounded(px(5.))
+                                                    .border_1()
+                                                    .border_color(gpui_kit::transparent_black())
+                                                    .hover(move |s| {
+                                                        if at_max {
+                                                            s
+                                                        } else {
+                                                            s.bg(p.bg_surface_hover)
+                                                        }
+                                                    })
+                                                    .focus_visible(focus_ring(p))
+                                                    .tooltip(tip("Zoom in (Ctrl++)"))
+                                                    .text_xs()
+                                                    .font_family(MONO_FONT_FAMILY)
+                                                    .text_color(if at_max {
+                                                        p.fg_muted
+                                                    } else {
+                                                        p.fg_primary
+                                                    })
+                                                    .on_click(cx.listener(|this, _, window, cx| {
+                                                        this.adjust_ui_scale(0.1, window, cx);
+                                                    }))
+                                                    .on_key_down(cx.listener(
+                                                        |this, ev: &KeyDownEvent, window, cx| {
+                                                            if is_activate_key(ev) {
+                                                                this.adjust_ui_scale(
+                                                                    0.1, window, cx,
+                                                                );
+                                                                cx.stop_propagation();
+                                                            }
+                                                        },
+                                                    ))
+                                                    .child("+"),
+                                            ),
+                                    )
+                            })
+                            .child(div().w_full().h(px(1.)).bg(p.border_hairline))
+                            // Notifications toggle row
+                            .child({
+                                let notifs_on = self.notifications_enabled;
+                                div()
+                                    .id("toggle-notifications")
+                                    .track_focus(&self.focus_for("toggle-notifications", cx))
+                                    .cursor_pointer()
+                                    .px_3p5()
+                                    .py_2p5()
+                                    .border_1()
+                                    .border_color(gpui_kit::transparent_black())
+                                    .hover(move |s| s.bg(p.bg_surface_hover))
+                                    .focus_visible(focus_ring(p))
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap_3()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.toggle_notifications(cx);
+                                    }))
+                                    .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+                                        if is_activate_key(ev) {
+                                            this.toggle_notifications(cx);
+                                            cx.stop_propagation();
+                                        }
+                                    }))
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .flex()
+                                            .flex_col()
+                                            .gap_0p5()
+                                            .child(
+                                                div()
+                                                    .text_xs()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(p.fg_primary)
+                                                    .child("Notifications"),
+                                            )
+                                            .child(
+                                                div()
+                                                    .text_size(rems(11. / 16.))
+                                                    .text_color(p.fg_muted)
+                                                    .child("Desktop alerts for incoming messages"),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .w(px(34.))
+                                            .h(px(18.))
+                                            .rounded(px(999.))
+                                            .p(px(2.))
+                                            .bg(if notifs_on {
+                                                p.accent_green
+                                            } else {
+                                                p.border_strong
+                                            })
+                                            .flex()
+                                            .items_center()
+                                            .when(notifs_on, |el| el.justify_end())
+                                            .when(!notifs_on, |el| el.justify_start())
+                                            .child(
+                                                div()
+                                                    .size(px(14.))
+                                                    .rounded_full()
+                                                    .bg(rgb(0xFFFFFF)),
+                                            ),
+                                    )
+                            })
+                            .child(div().w_full().h(px(1.)).bg(p.border_hairline))
+                            // Keyboard shortcuts row
+                            .child(
+                                div()
+                                    .id("open-sc-from-settings")
+                                    .track_focus(&self.focus_for("open-sc-from-settings", cx))
+                                    .cursor_pointer()
+                                    .px_3p5()
+                                    .py_2p5()
+                                    .border_1()
+                                    .border_color(gpui_kit::transparent_black())
+                                    .hover(move |s| s.bg(p.bg_surface_hover))
+                                    .focus_visible(focus_ring(p))
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.push_modal(ModalKind::Shortcuts, window, cx);
+                                    }))
+                                    .on_key_down(cx.listener(
+                                        |this, ev: &KeyDownEvent, window, cx| {
+                                            if is_activate_key(ev) {
+                                                this.push_modal(ModalKind::Shortcuts, window, cx);
+                                                cx.stop_propagation();
+                                            }
+                                        },
+                                    ))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_2()
+                                            .child(icons::keyboard(14., p.fg_secondary))
+                                            .child(
+                                                div()
+                                                    .text_xs()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(p.fg_primary)
+                                                    .child("Keyboard shortcuts"),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1p5()
+                                            .child(
+                                                div()
+                                                    .font_family(MONO_FONT_FAMILY)
+                                                    .text_size(rems(10.5 / 16.))
+                                                    .text_color(p.fg_muted)
+                                                    .child("Ctrl+/"),
+                                            )
+                                            .child(icons::chevron_right(13., p.fg_muted)),
+                                    ),
+                            ),
+                    );
+
                 let body = div()
                     .id("settings-scroll")
                     .flex_1()
@@ -7766,7 +8072,9 @@ impl SkrivDesktopApp {
                     .flex()
                     .flex_col()
                     .gap_4()
-                    // Section 1: Phone & Sync
+                    // Section 1: General preferences
+                    .child(general_section)
+                    // Section 2: Phone & Sync
                     .child(
                                             div()
                                                 .flex()
@@ -8246,148 +8554,7 @@ impl SkrivDesktopApp {
                                                                                 .child("Open ↗"),
                                                                         ),
                                                                 ),
-                                                        )
-                                                        .child(
-                                                            div()
-                                                                .w_full()
-                                                                .h(px(1.))
-                                                                .bg(p.border_hairline),
-                                                        )
-                                                        // Custom relay URL configuration row
-                                                        .child({
-                                                            let has_custom =
-                                                                !self.custom_relay.is_empty();
-                                                            let relay_feedback =
-                                                                self.custom_relay_feedback.clone();
-                                                            div()
-                                                                .px_3p5()
-                                                                .py_3()
-                                                                .flex()
-                                                                .flex_col()
-                                                                .gap_2()
-                                                                .when(is_direct_only, |el| {
-                                                                    el.opacity(0.6)
-                                                                })
-                                                                .child(
-                                                                    div()
-                                                                        .flex()
-                                                                        .items_center()
-                                                                        .justify_between()
-                                                                        .gap_2()
-                                                                        .child(
-                                                                            div()
-                                                                                .text_xs()
-                                                                                .font_weight(
-                                                                                    FontWeight::MEDIUM,
-                                                                                )
-                                                                                .text_color(
-                                                                                    p.fg_primary,
-                                                                                )
-                                                                                .child(
-                                                                                    "Custom relay",
-                                                                                ),
-                                                                        )
-                                                                        .child(
-                                                                            div()
-                                                                                .text_size(rems(
-                                                                                    10.5 / 16.,
-                                                                                ))
-                                                                                .text_color(
-                                                                                    match &relay_feedback
-                                                                                    {
-                                                                                        Some((true, _)) => {
-                                                                                            p.accent_red
-                                                                                        }
-                                                                                        Some((
-                                                                                            false,
-                                                                                            _,
-                                                                                        )) => {
-                                                                                            p.accent_green
-                                                                                        }
-                                                                                        None => {
-                                                                                            p.fg_muted
-                                                                                        }
-                                                                                    },
-                                                                                )
-                                                                                .child(
-                                                                                    if let Some((
-                                                                                        _,
-                                                                                        msg,
-                                                                                    )) =
-                                                                                        relay_feedback
-                                                                                    {
-                                                                                        msg
-                                                                                    } else if is_direct_only
-                                                                                    {
-                                                                                        "Disabled in Local only"
-                                                                                            .to_string()
-                                                                                    } else if has_custom
-                                                                                    {
-                                                                                        "Custom active"
-                                                                                            .to_string()
-                                                                                    } else {
-                                                                                        "Default: Atlify"
-                                                                                            .to_string()
-                                                                                    },
-                                                                                ),
-                                                                        ),
-                                                                )
-                                                                .child(
-                                                                    div()
-                                                                        .flex()
-                                                                        .items_center()
-                                                                        .gap_1p5()
-                                                                        .child(
-                                                                            div().flex_1().child(
-                                                                                Input::new(
-                                                                                    &self.custom_relay_input,
-                                                                                )
-                                                                                .small()
-                                                                                .h(self.sp(30.)),
-                                                                            ),
-                                                                        )
-                                                                        .child(
-                                                                            Button::new(
-                                                                                "btn-save-relay",
-                                                                            )
-                                                                            .xsmall()
-                                                                            .label("Apply")
-                                                                            .on_click(cx.listener(
-                                                                                |this,
-                                                                                 _,
-                                                                                 window,
-                                                                                 cx| {
-                                                                                    this.apply_custom_relay(
-                                                                                        window, cx,
-                                                                                    );
-                                                                                },
-                                                                            )),
-                                                                        )
-                                                                        .when(has_custom, |el| {
-                                                                            el.child(
-                                                                                Button::new(
-                                                                                    "btn-reset-relay",
-                                                                                )
-                                                                                .xsmall()
-                                                                                .ghost()
-                                                                                .label("Reset")
-                                                                                .on_click(
-                                                                                    cx.listener(
-                                                                                        |this,
-                                                                                         _,
-                                                                                         window,
-                                                                                         cx| {
-                                                                                            this.reset_custom_relay(
-                                                                                                window,
-                                                                                                cx,
-                                                                                            );
-                                                                                        },
-                                                                                    ),
-                                                                                ),
-                                                                            )
-                                                                        }),
-                                                                )
-                                                        }),
+                                                        ),
                                                 ),
                                         )
                                         // Pairing flow ONLY shown when not yet paired
@@ -8496,481 +8663,6 @@ impl SkrivDesktopApp {
                                                     ),
                                             )
                                         })
-                                        // Section 2: Preferences
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .flex_col()
-                                                .gap_1p5()
-                                                .child(
-                                                    div()
-                                                        .px_1()
-                                                        .font_family(MONO_FONT_FAMILY)
-                                                        .text_size(rems(10.5 / 16.))
-                                                        .text_color(p.fg_muted)
-                                                        .child("GENERAL"),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .rounded(px(10.))
-                                                        .bg(p.bg_canvas)
-                                                        .border_1()
-                                                        .border_color(p.border_hairline)
-                                                        .overflow_hidden()
-                                                        .flex()
-                                                        .flex_col()
-                                                        // Appearance row
-                                                        .child(
-                                                            div()
-                                                                .px_3p5()
-                                                                .py_2p5()
-                                                                .flex()
-                                                                .items_center()
-                                                                .justify_between()
-                                                                .child(
-                                                                    div()
-                                                                        .text_xs()
-                                                                        .font_weight(
-                                                                            FontWeight::MEDIUM,
-                                                                        )
-                                                                        .text_color(p.fg_primary)
-                                                                        .child("Appearance"),
-                                                                )
-                                                                .child(
-                                                                    div()
-                                                                        .p_0p5()
-                                                                        .rounded(px(7.))
-                                                                        .bg(p.bg_surface)
-                                                                        .border_1()
-                                                                        .border_color(
-                                                                            p.border_hairline,
-                                                                        )
-                                                                        .flex()
-                                                                        .items_center()
-                                                                        .gap_0p5()
-                                                                        .children(
-                                                                            [
-                                                                                (
-                                                                                    "pref-system",
-                                                                                    ThemePreference::System,
-                                                                                ),
-                                                                                (
-                                                                                    "pref-dark",
-                                                                                    ThemePreference::Dark,
-                                                                                ),
-                                                                                (
-                                                                                    "pref-light",
-                                                                                    ThemePreference::Light,
-                                                                                ),
-                                                                            ]
-                                                                            .into_iter()
-                                                                            .map(|(id, pref)| {
-                                                                                let active = self.theme_pref == pref;
-                                                                                let fh = self.focus_for(id, cx);
-                                                                                div()
-                                                                                    .id(id)
-                                                                                    .track_focus(&fh)
-                                                                                    .cursor_pointer()
-                                                                                    .px_2p5()
-                                                                                    .py_0p5()
-                                                                                    .rounded(px(5.))
-                                                                                    .border_1()
-                                                                                    .border_color(gpui_kit::transparent_black())
-                                                                                    .bg(if active {
-                                                                                        p.bg_surface_selected
-                                                                                    } else {
-                                                                                        gpui_kit::transparent_black()
-                                                                                    })
-                                                                                    .focus_visible(focus_ring(p))
-                                                                                    .text_xs()
-                                                                                    .text_color(if active {
-                                                                                        p.fg_primary
-                                                                                    } else {
-                                                                                        p.fg_muted
-                                                                                    })
-                                                                                    .on_click(cx.listener(
-                                                                                        move |this, _, window, cx| {
-                                                                                            this.set_theme_preference(pref, window, cx);
-                                                                                        },
-                                                                                    ))
-                                                                                    .on_key_down(cx.listener(
-                                                                                        move |this, ev: &KeyDownEvent, window, cx| {
-                                                                                            if is_activate_key(ev) {
-                                                                                                this.set_theme_preference(pref, window, cx);
-                                                                                                cx.stop_propagation();
-                                                                                            }
-                                                                                        },
-                                                                                    ))
-                                                                                    .child(pref.label())
-                                                                            }),
-                                                                        ),
-                                                                ),
-                                                        )
-                                                        .child(
-                                                            div()
-                                                                .w_full()
-                                                                .h(px(1.))
-                                                                .bg(p.border_hairline),
-                                                        )
-                                                        // Text size / Zoom row (80%–150%)
-                                                        .child({
-                                                            let zoom_pct = (self.ui_scale * 100.0).round() as i32;
-                                                            let at_min = self.ui_scale <= theme::MIN_UI_SCALE + 0.001;
-                                                            let at_max = self.ui_scale >= theme::MAX_UI_SCALE - 0.001;
-                                                            div()
-                                                                .px_3p5()
-                                                                .py_2p5()
-                                                                .flex()
-                                                                .items_center()
-                                                                .justify_between()
-                                                                .child(
-                                                                    div()
-                                                                        .text_xs()
-                                                                        .font_weight(
-                                                                            FontWeight::MEDIUM,
-                                                                        )
-                                                                        .text_color(p.fg_primary)
-                                                                        .child("Text size"),
-                                                                )
-                                                                .child(
-                                                                    div()
-                                                                        .p_0p5()
-                                                                        .rounded(px(7.))
-                                                                        .bg(p.bg_surface)
-                                                                        .border_1()
-                                                                        .border_color(
-                                                                            p.border_hairline,
-                                                                        )
-                                                                        .flex()
-                                                                        .items_center()
-                                                                        .gap_0p5()
-                                                                        .child(
-                                                                            div()
-                                                                                .id("pref-zoom-out")
-                                                                                .track_focus(&self.focus_for("pref-zoom-out", cx))
-                                                                                .when(!at_min, |el| el.cursor_pointer())
-                                                                                .px_2()
-                                                                                .py_0p5()
-                                                                                .rounded(px(5.))
-                                                                                .border_1()
-                                                                                .border_color(gpui_kit::transparent_black())
-                                                                                .hover(move |s| {
-                                                                                    if at_min {
-                                                                                        s
-                                                                                    } else {
-                                                                                        s.bg(p.bg_surface_hover)
-                                                                                    }
-                                                                                })
-                                                                                .focus_visible(focus_ring(p))
-                                                                                .tooltip(tip("Zoom out (Ctrl+-)"))
-                                                                                .text_xs()
-                                                                                .font_family(MONO_FONT_FAMILY)
-                                                                                .text_color(if at_min {
-                                                                                    p.fg_muted
-                                                                                } else {
-                                                                                    p.fg_primary
-                                                                                })
-                                                                                .on_click(cx.listener(
-                                                                                    |this, _, window, cx| {
-                                                                                        this.adjust_ui_scale(-0.1, window, cx);
-                                                                                    },
-                                                                                ))
-                                                                                .on_key_down(cx.listener(
-                                                                                    |this, ev: &KeyDownEvent, window, cx| {
-                                                                                        if is_activate_key(ev) {
-                                                                                            this.adjust_ui_scale(-0.1, window, cx);
-                                                                                            cx.stop_propagation();
-                                                                                        }
-                                                                                    },
-                                                                                ))
-                                                                                .child("−"),
-                                                                        )
-                                                                        .child(
-                                                                            div()
-                                                                                .id("pref-zoom-reset")
-                                                                                .track_focus(&self.focus_for("pref-zoom-reset", cx))
-                                                                                .cursor_pointer()
-                                                                                .px_2()
-                                                                                .py_0p5()
-                                                                                .rounded(px(5.))
-                                                                                .border_1()
-                                                                                .border_color(gpui_kit::transparent_black())
-                                                                                .hover(move |s| {
-                                                                                    s.bg(p.bg_surface_hover)
-                                                                                })
-                                                                                .focus_visible(focus_ring(p))
-                                                                                .tooltip(tip("Reset to 100% (Ctrl+0)"))
-                                                                                .font_family(MONO_FONT_FAMILY)
-                                                                                .text_xs()
-                                                                                .text_color(p.fg_primary)
-                                                                                .on_click(cx.listener(
-                                                                                    |this, _, window, cx| {
-                                                                                        this.set_ui_scale(1.0, window, cx);
-                                                                                    },
-                                                                                ))
-                                                                                .on_key_down(cx.listener(
-                                                                                    |this, ev: &KeyDownEvent, window, cx| {
-                                                                                        if is_activate_key(ev) {
-                                                                                            this.set_ui_scale(1.0, window, cx);
-                                                                                            cx.stop_propagation();
-                                                                                        }
-                                                                                    },
-                                                                                ))
-                                                                                .child(format!("{zoom_pct}%")),
-                                                                        )
-                                                                        .child(
-                                                                            div()
-                                                                                .id("pref-zoom-in")
-                                                                                .track_focus(&self.focus_for("pref-zoom-in", cx))
-                                                                                .when(!at_max, |el| el.cursor_pointer())
-                                                                                .px_2()
-                                                                                .py_0p5()
-                                                                                .rounded(px(5.))
-                                                                                .border_1()
-                                                                                .border_color(gpui_kit::transparent_black())
-                                                                                .hover(move |s| {
-                                                                                    if at_max {
-                                                                                        s
-                                                                                    } else {
-                                                                                        s.bg(p.bg_surface_hover)
-                                                                                    }
-                                                                                })
-                                                                                .focus_visible(focus_ring(p))
-                                                                                .tooltip(tip("Zoom in (Ctrl++)"))
-                                                                                .text_xs()
-                                                                                .font_family(MONO_FONT_FAMILY)
-                                                                                .text_color(if at_max {
-                                                                                    p.fg_muted
-                                                                                } else {
-                                                                                    p.fg_primary
-                                                                                })
-                                                                                .on_click(cx.listener(
-                                                                                    |this, _, window, cx| {
-                                                                                        this.adjust_ui_scale(0.1, window, cx);
-                                                                                    },
-                                                                                ))
-                                                                                .on_key_down(cx.listener(
-                                                                                    |this, ev: &KeyDownEvent, window, cx| {
-                                                                                        if is_activate_key(ev) {
-                                                                                            this.adjust_ui_scale(0.1, window, cx);
-                                                                                            cx.stop_propagation();
-                                                                                        }
-                                                                                    },
-                                                                                ))
-                                                                                .child("+"),
-                                                                        ),
-                                                                )
-                                                        })
-                                                        .child(
-                                                            div()
-                                                                .w_full()
-                                                                .h(px(1.))
-                                                                .bg(p.border_hairline),
-                                                        )
-                                                        // Notifications toggle row
-                                                        .child({
-                                                            let notifs_on = self.notifications_enabled;
-                                                            div()
-                                                                .id("toggle-notifications")
-                                                                .track_focus(&self.focus_for(
-                                                                    "toggle-notifications",
-                                                                    cx,
-                                                                ))
-                                                                .cursor_pointer()
-                                                                .px_3p5()
-                                                                .py_2p5()
-                                                                .border_1()
-                                                                .border_color(
-                                                                    gpui_kit::transparent_black(),
-                                                                )
-                                                                .hover(move |s| {
-                                                                    s.bg(p.bg_surface_hover)
-                                                                })
-                                                                .focus_visible(focus_ring(p))
-                                                                .flex()
-                                                                .items_center()
-                                                                .justify_between()
-                                                                .gap_3()
-                                                                .on_click(cx.listener(
-                                                                    |this, _, _, cx| {
-                                                                        this.toggle_notifications(
-                                                                            cx,
-                                                                        );
-                                                                    },
-                                                                ))
-                                                                .on_key_down(cx.listener(
-                                                                    |this,
-                                                                     ev: &KeyDownEvent,
-                                                                     _,
-                                                                     cx| {
-                                                                        if is_activate_key(ev) {
-                                                                            this.toggle_notifications(
-                                                                                cx,
-                                                                            );
-                                                                            cx.stop_propagation();
-                                                                        }
-                                                                    },
-                                                                ))
-                                                                .child(
-                                                                    div()
-                                                                        .flex_1()
-                                                                        .flex()
-                                                                        .flex_col()
-                                                                        .gap_0p5()
-                                                                        .child(
-                                                                            div()
-                                                                                .text_xs()
-                                                                                .font_weight(
-                                                                                    FontWeight::MEDIUM,
-                                                                                )
-                                                                                .text_color(
-                                                                                    p.fg_primary,
-                                                                                )
-                                                                                .child(
-                                                                                    "Notifications",
-                                                                                ),
-                                                                        )
-                                                                        .child(
-                                                                            div()
-                                                                                .text_size(rems(
-                                                                                    11. / 16.,
-                                                                                ))
-                                                                                .text_color(
-                                                                                    p.fg_muted,
-                                                                                )
-                                                                                .child(
-                                                                                    "Desktop alerts for incoming messages",
-                                                                                ),
-                                                                        ),
-                                                                )
-                                                                .child(
-                                                                    div()
-                                                                        .w(px(34.))
-                                                                        .h(px(18.))
-                                                                        .rounded(px(999.))
-                                                                        .p(px(2.))
-                                                                        .bg(if notifs_on {
-                                                                            p.accent_green
-                                                                        } else {
-                                                                            p.border_strong
-                                                                        })
-                                                                        .flex()
-                                                                        .items_center()
-                                                                        .when(notifs_on, |el| {
-                                                                            el.justify_end()
-                                                                        })
-                                                                        .when(!notifs_on, |el| {
-                                                                            el.justify_start()
-                                                                        })
-                                                                        .child(
-                                                                            div()
-                                                                                .size(px(14.))
-                                                                                .rounded_full()
-                                                                                .bg(rgb(0xFFFFFF)),
-                                                                        ),
-                                                                )
-                                                        })
-                                                        .child(
-                                                            div()
-                                                                .w_full()
-                                                                .h(px(1.))
-                                                                .bg(p.border_hairline),
-                                                        )
-                                                        // Keyboard shortcuts row
-                                                        .child(
-                                                            div()
-                                                                .id("open-sc-from-settings")
-                                                                .track_focus(&self.focus_for(
-                                                                    "open-sc-from-settings",
-                                                                    cx,
-                                                                ))
-                                                                .cursor_pointer()
-                                                                .px_3p5()
-                                                                .py_2p5()
-                                                                .border_1()
-                                                                .border_color(
-                                                                    gpui_kit::transparent_black(),
-                                                                )
-                                                                .hover(move |s| {
-                                                                    s.bg(p.bg_surface_hover)
-                                                                })
-                                                                .focus_visible(focus_ring(p))
-                                                                .flex()
-                                                                .items_center()
-                                                                .justify_between()
-                                                                .on_click(cx.listener(
-                                                                    |this, _, window, cx| {
-                                                                        this.push_modal(
-                                                                            ModalKind::Shortcuts,
-                                                                            window,
-                                                                            cx,
-                                                                        );
-                                                                    },
-                                                                ))
-                                                                .on_key_down(cx.listener(
-                                                                    |this,
-                                                                     ev: &KeyDownEvent,
-                                                                     window,
-                                                                     cx| {
-                                                                        if is_activate_key(ev) {
-                                                                            this.push_modal(
-                                                                                ModalKind::Shortcuts,
-                                                                                window,
-                                                                                cx,
-                                                                            );
-                                                                            cx.stop_propagation();
-                                                                        }
-                                                                    },
-                                                                ))
-                                                                .child(
-                                                                    div()
-                                                                        .flex()
-                                                                        .items_center()
-                                                                        .gap_2()
-                                                                        .child(icons::keyboard(
-                                                                            14.,
-                                                                            p.fg_secondary,
-                                                                        ))
-                                                                        .child(
-                                                                            div()
-                                                                                .text_xs()
-                                                                                .font_weight(
-                                                                                    FontWeight::MEDIUM,
-                                                                                )
-                                                                                .text_color(
-                                                                                    p.fg_primary,
-                                                                                )
-                                                                                .child(
-                                                                                    "Keyboard shortcuts",
-                                                                                ),
-                                                                        ),
-                                                                )
-                                                                .child(
-                                                                    div()
-                                                                        .flex()
-                                                                        .items_center()
-                                                                        .gap_1p5()
-                                                                        .child(
-                                                                            div()
-                                                                                .font_family(
-                                                                                    MONO_FONT_FAMILY,
-                                                                                )
-                                                                                .text_size(rems(10.5 / 16.))
-                                                                                .text_color(
-                                                                                    p.fg_muted,
-                                                                                )
-                                                                                .child("Ctrl+/"),
-                                                                        )
-                                                                        .child(
-                                                                            icons::chevron_right(
-                                                                                13.,
-                                                                                p.fg_muted,
-                                                                            ),
-                                                                        ),
-                                                                ),
-                                                        ),
-                                                ),
-                                        )
                                         // Quiet footer with version & clickable short ID
                                         .child(
                                             div()
