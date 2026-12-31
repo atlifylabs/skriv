@@ -8469,10 +8469,12 @@ impl SkrivDesktopApp {
                                                                 .justify_between()
                                                                 .gap_3()
                                                                 .on_click(cx.listener(
-                                                                    |_, _, _, cx| {
-                                                                        cx.open_url(
-                                                                            skriv_sync::ATLIFY_STATUS_URL,
-                                                                        );
+                                                                    |_, ev: &ClickEvent, _, cx| {
+                                                                        if ev.standard_click() {
+                                                                            cx.open_url(
+                                                                                skriv_sync::ATLIFY_STATUS_URL,
+                                                                            );
+                                                                        }
                                                                     },
                                                                 ))
                                                                 .on_key_down(cx.listener(
@@ -9111,8 +9113,10 @@ fn selectable_message_html(
         });
     gpui_kit::base::TextView::html(id, html)
         .selectable(true)
-        .on_link_click(|url, _, _, cx| {
-            cx.open_url(url);
+        .on_link_click(|url, ev, _, cx| {
+            if ev.standard_click() {
+                cx.open_url(url);
+            }
         })
         .style(style)
 }
