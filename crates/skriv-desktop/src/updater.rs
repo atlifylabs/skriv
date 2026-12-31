@@ -132,7 +132,13 @@ pub fn status_summary(status: &UpdateStatus, current_ver: &str) -> String {
                 "Install manually from GitHub".to_string()
             }
             ErrorKind::Verification => "Signature verification failed".to_string(),
-            ErrorKind::Network => "Could not reach GitHub".to_string(),
+            ErrorKind::Network => {
+                if err.message().contains("404") {
+                    "No update manifest published yet".to_string()
+                } else {
+                    "Could not reach GitHub".to_string()
+                }
+            }
             ErrorKind::Metadata => "No update manifest published yet".to_string(),
             _ => err.message().to_string(),
         },
