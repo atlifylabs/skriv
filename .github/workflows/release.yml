@@ -286,7 +286,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      models: read
     steps:
+      - name: Checkout repository (full history for release notes)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Install gpui-updater-release CLI
@@ -300,6 +306,7 @@ jobs:
       - name: Sign release artifacts, generate latest.json & publish
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SKRIV_MINISIGN_KEY: ${{ secrets.SKRIV_MINISIGN_KEY }}
           MINISIGN_PUBLIC_KEY: RWQq1wtFvpMjR//KjLcx9GOl4A7J2WI6kyLFrQdu9YA1H0Y4x+iCLfpE
           TAG: ${{ needs.meta.outputs.tag }}
@@ -307,6 +314,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          REPO_ROOT="$(pwd)"
           cd release-assets
 
           # Sign desktop updater artifacts with version-bound minisign signatures
@@ -367,9 +375,17 @@ jobs:
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" * --repo "$REPO" --clobber
           else
-            gh release create "$TAG" * --repo "$REPO" \
-              --title "Skriv ${VER}" \
-              --generate-notes \
-              --draft
+            NOTES_FILE="$RUNNER_TEMP/ai-release-notes.md"
+            if (cd "$REPO_ROOT" && python3 scripts/generate_release_notes.py --ref "$TAG" --out "$NOTES_FILE") && [ -s "$NOTES_FILE" ]; then
+              gh release create "$TAG" * --repo "$REPO" \
+                --title "Skriv ${VER}" \
+                --notes-file "$NOTES_FILE" \
+                --draft
+            else
+              gh release create "$TAG" * --repo "$REPO" \
+                --title "Skriv ${VER}" \
+                --generate-notes \
+                --draft
+            fi
             gh release edit "$TAG" --repo "$REPO" --draft=false
           fi
