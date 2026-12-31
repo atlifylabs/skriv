@@ -103,6 +103,7 @@ data class UiSettings(
     val desktopSyncEnabled: Boolean,
     val desktopConnectedCount: Int,
     val notificationsEnabled: Boolean,
+    val appearanceLabel: String = "System",
     val duraSpeedPresent: Boolean = false,
     val duraSpeedAllowed: Boolean = false,
     val sims: List<UiSimSlot> = emptyList(),

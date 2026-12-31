@@ -1,13 +1,16 @@
 package com.kongeskog.skriv.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,11 +24,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -50,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import com.mudita.mmd.ThemeMMD
 import com.mudita.mmd.components.buttons.ButtonMMD
 import com.mudita.mmd.components.buttons.OutlinedButtonMMD
 import com.mudita.mmd.components.divider.HorizontalDividerMMD
@@ -59,10 +70,119 @@ import com.mudita.mmd.components.text_field.TextFieldDefaultsMMD
 import com.mudita.mmd.components.text_field.TextFieldMMD
 
 /*
- * Exact Still / Mudita Messages E Ink design language:
- * pure #FFFFFF canvas, #000000 ink, 64dp header + MMD divider, 1.8dp open line icons,
- * 72dp list rows over dotted dividers, zero ripple/animations/elevation.
+ * Exact Still / Mudita Messages E Ink design language with high-contrast Light & Dark modes:
+ * pure #FFFFFF/#000000 canvas/ink (inverted in Dark mode), 64dp header + MMD divider,
+ * 1.8dp open line icons, 72dp list rows over dotted dividers, zero ripple/animations/elevation.
  */
+
+enum class SkrivAppearance(val key: String, val label: String) {
+    SYSTEM("system", "System"),
+    LIGHT("light", "Light"),
+    DARK("dark", "Dark"),
+    ;
+
+    fun resolveDark(systemInDarkTheme: Boolean): Boolean = when (this) {
+        SYSTEM -> systemInDarkTheme
+        LIGHT -> false
+        DARK -> true
+    }
+
+    fun next(): SkrivAppearance = when (this) {
+        SYSTEM -> LIGHT
+        LIGHT -> DARK
+        DARK -> SYSTEM
+    }
+
+    companion object {
+        fun fromKey(key: String?): SkrivAppearance =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: SYSTEM
+    }
+}
+
+@Immutable
+data class SkrivEinkPalette(
+    val canvas: Color,
+    val surface: Color,
+    val ink: Color,
+    val muted: Color,
+    val isDark: Boolean,
+)
+
+val LightSkrivPalette = SkrivEinkPalette(
+    canvas = Color.White,
+    surface = Color.White,
+    ink = Color.Black,
+    muted = Color.Black,
+    isDark = false,
+)
+
+val DarkSkrivPalette = SkrivEinkPalette(
+    canvas = Color.Black,
+    surface = Color(0xFF141414),
+    ink = Color.White,
+    muted = Color(0xFFD4D4D4),
+    isDark = true,
+)
+
+val LocalSkrivPalette = staticCompositionLocalOf { LightSkrivPalette }
+
+private val SkrivLightColorScheme = lightColorScheme(
+    primary = Color.Black,
+    onPrimary = Color.White,
+    primaryContainer = Color.Black,
+    onPrimaryContainer = Color.White,
+    secondary = Color.Black,
+    onSecondary = Color.White,
+    secondaryContainer = Color.Black,
+    onSecondaryContainer = Color.White,
+    background = Color.White,
+    onBackground = Color.Black,
+    surface = Color.White,
+    onSurface = Color.Black,
+    surfaceVariant = Color.White,
+    onSurfaceVariant = Color.Black,
+    outline = Color.Black,
+    outlineVariant = Color.Black,
+)
+
+private val SkrivDarkColorScheme = darkColorScheme(
+    primary = Color.White,
+    onPrimary = Color.Black,
+    primaryContainer = Color.White,
+    onPrimaryContainer = Color.Black,
+    secondary = Color.White,
+    onSecondary = Color.Black,
+    secondaryContainer = Color.White,
+    onSecondaryContainer = Color.Black,
+    background = Color.Black,
+    onBackground = Color.White,
+    surface = Color.Black,
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF141414),
+    onSurfaceVariant = Color(0xFFD4D4D4),
+    outline = Color.White,
+    outlineVariant = Color(0xFFD4D4D4),
+)
+
+@Composable
+fun SkrivTheme(
+    appearance: SkrivAppearance = SkrivAppearance.SYSTEM,
+    darkOverride: Boolean? = null,
+    content: @Composable () -> Unit,
+) {
+    val isDark = darkOverride ?: appearance.resolveDark(isSystemInDarkTheme())
+    val palette = if (isDark) DarkSkrivPalette else LightSkrivPalette
+    val colorScheme = if (isDark) SkrivDarkColorScheme else SkrivLightColorScheme
+    ThemeMMD(colorScheme = colorScheme) {
+        CompositionLocalProvider(
+            LocalSkrivPalette provides palette,
+            LocalContentColor provides palette.ink,
+            LocalIndication provides NoIndication,
+        ) {
+            content()
+        }
+    }
+}
 
 /** Disables Material ripple animations globally so taps snap cleanly on e-ink in a single frame. */
 object NoIndication : IndicationNodeFactory {
@@ -290,7 +410,7 @@ object SkrivIcons {
     }
 }
 
-/** White full-screen column under the Still / Mudita Messages app bar. */
+/** Full-screen column under the Still / Mudita Messages app bar. */
 @Composable
 fun SkrivScreen(
     title: String,
@@ -301,7 +421,8 @@ fun SkrivScreen(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    val palette = LocalSkrivPalette.current
+    Column(Modifier.fillMaxSize().background(palette.canvas)) {
         Row(
             Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -341,9 +462,10 @@ fun SearchBarScreen(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val palette = LocalSkrivPalette.current
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize().background(palette.canvas)) {
         Row(
             Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -364,8 +486,15 @@ fun SearchBarScreen(
                     )
                 },
                 colors = TextFieldDefaultsMMD.colors(
-                    focusedIndicatorColor = Color.White,
-                    unfocusedIndicatorColor = Color.White,
+                    focusedTextColor = palette.ink,
+                    unfocusedTextColor = palette.ink,
+                    focusedPlaceholderColor = palette.muted,
+                    unfocusedPlaceholderColor = palette.muted,
+                    cursorColor = palette.ink,
+                    focusedContainerColor = palette.canvas,
+                    unfocusedContainerColor = palette.canvas,
+                    focusedIndicatorColor = palette.canvas,
+                    unfocusedIndicatorColor = palette.canvas,
                 ),
             )
             if (query.isNotEmpty()) {
@@ -381,20 +510,22 @@ fun SearchBarScreen(
 /** 48dp icon button for the app bar (30dp open line icon, matching Still). */
 @Composable
 fun BarAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val palette = LocalSkrivPalette.current
     Box(Modifier.size(48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, label, Modifier.size(30.dp), tint = Color.Black)
+        Icon(icon, label, Modifier.size(30.dp), tint = palette.ink)
     }
 }
 
 /** The filled rounded-square primary action on the list screen (matches Still & Mudita Messages). */
 @Composable
 fun BarPrimary(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val palette = LocalSkrivPalette.current
     Box(Modifier.size(52.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(42.dp).background(Color.Black, RoundedCornerShape(10.dp)),
+            Modifier.size(42.dp).background(palette.ink, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, label, Modifier.size(26.dp), tint = Color.White)
+            Icon(icon, label, Modifier.size(26.dp), tint = palette.canvas)
         }
     }
 }
@@ -402,12 +533,13 @@ fun BarPrimary(icon: ImageVector, label: String, onClick: () -> Unit) {
 /** 40dp outlined square button like Mudita Messages' & Still's Send button, in a 48dp tap target. */
 @Composable
 fun SquareButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val palette = LocalSkrivPalette.current
     Box(Modifier.size(48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(40.dp).border(2.dp, Color.Black, RoundedCornerShape(11.dp)),
+            Modifier.size(40.dp).border(2.dp, palette.ink, RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, description, Modifier.size(24.dp), tint = Color.Black)
+            Icon(icon, description, Modifier.size(24.dp), tint = palette.ink)
         }
     }
 }
@@ -415,9 +547,10 @@ fun SquareButton(icon: ImageVector, description: String, onClick: () -> Unit) {
 /** Dotted rule between list rows in Messages/Still, inset 16dp from both edges. */
 @Composable
 fun DottedDivider() {
+    val palette = LocalSkrivPalette.current
     Canvas(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)) {
         drawLine(
-            Color.Black,
+            palette.ink,
             Offset(0f, size.height / 2),
             Offset(size.width, size.height / 2),
             strokeWidth = size.height,
@@ -436,6 +569,7 @@ fun ListRow(
     onClick: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    val palette = LocalSkrivPalette.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -449,7 +583,7 @@ fun ListRow(
                 icon,
                 contentDescription = null,
                 modifier = Modifier.padding(end = 14.dp).size(24.dp),
-                tint = Color.Black,
+                tint = palette.ink,
             )
         }
         Column(Modifier.weight(1f)) {
@@ -477,7 +611,7 @@ fun ListRow(
 @Composable
 fun NavRow(title: String, detail: String? = null, onClick: () -> Unit, icon: ImageVector? = null) =
     ListRow(title, detail, icon = icon, onClick = onClick) {
-        Icon(SkrivIcons.Chevron, null, Modifier.size(24.dp), tint = Color.Black)
+        Icon(SkrivIcons.Chevron, null, Modifier.size(24.dp), tint = LocalSkrivPalette.current.ink)
     }
 
 @Composable
@@ -489,26 +623,44 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, icon
 @Composable
 fun ChoiceRow(title: String, selected: Boolean, onClick: () -> Unit) =
     ListRow(title, bold = selected, onClick = onClick) {
-        if (selected) Icon(SkrivIcons.Check, "Selected", Modifier.size(26.dp), tint = Color.Black)
+        if (selected) Icon(SkrivIcons.Check, "Selected", Modifier.size(26.dp), tint = LocalSkrivPalette.current.ink)
     }
 
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    ButtonMMD(onClick, modifier.height(56.dp), enabled) {
-        TextMMD(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, color = Color.White)
+    val palette = LocalSkrivPalette.current
+    ButtonMMD(
+        onClick = onClick,
+        modifier = modifier.height(56.dp),
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = palette.ink,
+            contentColor = palette.canvas,
+            disabledContainerColor = palette.ink.copy(alpha = 0.35f),
+            disabledContentColor = palette.canvas.copy(alpha = 0.7f),
+        ),
+    ) {
+        TextMMD(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, color = palette.canvas)
     }
 }
 
 @Composable
 fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButtonMMD(onClick, modifier.height(56.dp), enabled) {
-        TextMMD(text, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+    val palette = LocalSkrivPalette.current
+    OutlinedButtonMMD(
+        onClick = onClick,
+        modifier = modifier.height(56.dp),
+        enabled = enabled,
+        border = BorderStroke(2.dp, palette.ink),
+    ) {
+        TextMMD(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, color = palette.ink)
     }
 }
 
 /** Crisp 1-bit monochrome QR code rendered cleanly for E Ink (nearest-neighbor, zero antialiasing). */
 @Composable
 fun QrCodeView(payload: String, size: Dp = 220.dp) {
+    val palette = LocalSkrivPalette.current
     val bmp: ImageBitmap? = remember(payload) {
         runCatching {
             val hints = mapOf(EncodeHintType.MARGIN to 1)
@@ -525,12 +677,13 @@ fun QrCodeView(payload: String, size: Dp = 220.dp) {
             Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
         }.getOrNull()
     }
+    // Always preserve black modules on a white quiet zone so camera scanners read reliably in Dark mode.
     Box(
         modifier = Modifier
             .size(size)
-            .border(2.dp, Color.Black, RoundedCornerShape(4.dp))
+            .border(2.dp, palette.ink, RoundedCornerShape(4.dp))
             .background(Color.White)
-            .padding(8.dp),
+            .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (bmp != null) {
@@ -541,7 +694,7 @@ fun QrCodeView(payload: String, size: Dp = 220.dp) {
                 filterQuality = FilterQuality.None,
             )
         } else {
-            TextMMD("QR error", style = MaterialTheme.typography.bodySmall)
+            TextMMD("QR error", style = MaterialTheme.typography.bodySmall, color = Color.Black)
         }
     }
 }

@@ -199,20 +199,21 @@ fun ConversationListScreen(
                                     else -> Spacer(Modifier.weight(1f))
                                 }
                                 if (thread.muted || unread) {
+                                    val palette = LocalSkrivPalette.current
                                     Spacer(Modifier.width(8.dp))
                                     if (thread.muted) {
                                         Icon(
                                             SkrivIcons.Mute,
                                             "Muted",
                                             Modifier.padding(end = if (unread) 6.dp else 0.dp).size(16.dp),
-                                            tint = Color.Black,
+                                            tint = palette.ink,
                                         )
                                     }
                                     if (unread) {
                                         Box(
                                             Modifier
                                                 .size(10.dp)
-                                                .background(Color.Black, CircleShape),
+                                                .background(palette.ink, CircleShape),
                                         )
                                     }
                                 }
@@ -443,10 +444,11 @@ fun ChatScreen(
 
         HorizontalDividerMMD()
         if (stagedAttachments.isNotEmpty()) {
+            val palette = LocalSkrivPalette.current
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(palette.canvas)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -508,14 +510,15 @@ private fun StagedDraftPreviewTile(
         value = decoded
     }
 
+    val palette = LocalSkrivPalette.current
     if (isImage) {
         val shape = RoundedCornerShape(8.dp)
         Box(
             Modifier
                 .size(72.dp)
                 .clip(shape)
-                .border(1.dp, Color.Black, shape)
-                .background(Color.White)
+                .border(1.dp, palette.ink, shape)
+                .background(palette.canvas)
                 .clickable(onClick = onOpen),
         ) {
             if (thumb != null) {
@@ -536,19 +539,19 @@ private fun StagedDraftPreviewTile(
                     .padding(3.dp)
                     .size(22.dp)
                     .clip(CircleShape)
-                    .background(Color.Black)
-                    .border(1.dp, Color.White, CircleShape)
+                    .background(palette.ink)
+                    .border(1.dp, palette.canvas, CircleShape)
                     .clickable(onClick = onRemove),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(SkrivIcons.Close, "Remove", Modifier.size(13.dp), tint = Color.White)
+                Icon(SkrivIcons.Close, "Remove", Modifier.size(13.dp), tint = palette.canvas)
             }
         }
     } else {
         Row(
             Modifier
                 .height(44.dp)
-                .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                .border(1.dp, palette.ink, RoundedCornerShape(8.dp))
                 .padding(start = 10.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -626,9 +629,10 @@ private fun StillBubble(
             )
         }
         // Direction is carried by border weight (2dp vs 1dp) and corner, never by fill.
+        val palette = LocalSkrivPalette.current
         Column(
             Modifier
-                .border(if (outgoing) 2.dp else 1.dp, Color.Black, shape)
+                .border(if (outgoing) 2.dp else 1.dp, palette.ink, shape)
                 .combinedClickable(onClick = onDismissKeyboard, onLongClick = openActions)
                 .padding(10.dp, 8.dp),
         ) {
@@ -647,7 +651,7 @@ private fun StillBubble(
                             .combinedClickable(onClick = { onOpenPhoto(att) }, onLongClick = openActions),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(SkrivIcons.File, null, Modifier.size(26.dp), tint = Color.Black)
+                        Icon(SkrivIcons.File, null, Modifier.size(26.dp), tint = palette.ink)
                         TextMMD(
                             att.filename ?: att.mimeType,
                             Modifier.padding(start = 8.dp),
@@ -669,7 +673,7 @@ private fun StillBubble(
             Spacer(Modifier.height(4.dp))
             Box(
                 Modifier
-                    .border(1.dp, Color.Black, RoundedCornerShape(12.dp))
+                    .border(1.dp, palette.ink, RoundedCornerShape(12.dp))
                     .combinedClickable(onClick = openActions, onLongClick = openActions)
                     .padding(8.dp, 2.dp),
             ) {
@@ -810,10 +814,20 @@ private fun StillComposer(
                 ),
                 maxLines = 4,
                 // Borderless like Still & Mudita Messages: top and bottom rules bound the composer.
-                colors = TextFieldDefaultsMMD.colors(
-                    focusedIndicatorColor = Color.White,
-                    unfocusedIndicatorColor = Color.White,
-                ),
+                colors = run {
+                    val palette = LocalSkrivPalette.current
+                    TextFieldDefaultsMMD.colors(
+                        focusedTextColor = palette.ink,
+                        unfocusedTextColor = palette.ink,
+                        focusedPlaceholderColor = palette.muted,
+                        unfocusedPlaceholderColor = palette.muted,
+                        cursorColor = palette.ink,
+                        focusedContainerColor = palette.canvas,
+                        unfocusedContainerColor = palette.canvas,
+                        focusedIndicatorColor = palette.canvas,
+                        unfocusedIndicatorColor = palette.canvas,
+                    )
+                },
             )
             if (justOpened && !focused && draft.isEmpty()) DrawnCursor()
         }
@@ -824,6 +838,7 @@ private fun StillComposer(
 /** Matches Still's & Mudita Messages' opening cursor without raising the keyboard. */
 @Composable
 private fun DrawnCursor() {
+    val palette = LocalSkrivPalette.current
     var on by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -837,7 +852,7 @@ private fun DrawnCursor() {
                 .padding(start = 16.dp)
                 .width(2.dp)
                 .height(22.dp)
-                .background(Color.Black),
+                .background(palette.ink),
         )
     }
 }
@@ -918,7 +933,7 @@ fun NewMessageScreen(
                     },
                 ) {
                     if (isAdded) {
-                        Icon(SkrivIcons.Check, "Selected", Modifier.size(26.dp), tint = Color.Black)
+                        Icon(SkrivIcons.Check, "Selected", Modifier.size(26.dp), tint = LocalSkrivPalette.current.ink)
                     } else {
                         BarAction(SkrivIcons.Plus, "Add to group") {
                             if (c.phoneNormalized !in selected) selected = selected + c.phoneNormalized
@@ -1002,7 +1017,7 @@ fun ThreadDetailsScreen(
                         },
                     ) {
                         if (callable && onCall != null) {
-                            Icon(SkrivIcons.Phone, "Call", Modifier.size(22.dp), tint = Color.Black)
+                            Icon(SkrivIcons.Phone, "Call", Modifier.size(22.dp), tint = LocalSkrivPalette.current.ink)
                         }
                     }
                 }
@@ -1077,6 +1092,7 @@ fun SettingsScreen(
     onOpenDesktopSync: () -> Unit,
     onOpenDuraSpeed: () -> Unit = {},
     onToggleNotifications: (Boolean) -> Unit,
+    onCycleAppearance: () -> Unit = {},
     onSelectSim: (Int) -> Unit,
 ) {
     SkrivScreen(title = "Settings", onBack = onBack) {
@@ -1103,6 +1119,11 @@ fun SettingsScreen(
                 onClick = onOpenDesktopSync,
             )
             SwitchRow("Notifications", settings.notificationsEnabled, onToggleNotifications)
+            ListRow(
+                title = "Appearance",
+                detail = settings.appearanceLabel,
+                onClick = onCycleAppearance,
+            )
 
             if (settings.sims.size > 1) {
                 for (sim in settings.sims) {
@@ -1241,7 +1262,7 @@ fun DesktopSyncScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .border(1.5.dp, Color.Black, RoundedCornerShape(6.dp))
+                                .border(1.5.dp, LocalSkrivPalette.current.ink, RoundedCornerShape(6.dp))
                                 .padding(10.dp),
                         ) {
                             SelectionContainer {
@@ -1365,11 +1386,12 @@ fun PhotoPickerScreen(
                     val thumb by produceState<ImageBitmap?>(null, photo.id) {
                         value = withContext(Dispatchers.IO) { loadThumbnail(photo) }
                     }
+                    val palette = LocalSkrivPalette.current
                     Box(
                         Modifier
                             .aspectRatio(1f)
-                            .border(if (isSelected) 3.dp else 1.dp, Color.Black)
-                            .background(Color.White)
+                            .border(if (isSelected) 3.dp else 1.dp, palette.ink)
+                            .background(palette.canvas)
                             .clickable {
                                 selected = if (isSelected) {
                                     selected - photo.id
@@ -1393,15 +1415,15 @@ fun PhotoPickerScreen(
                                     .padding(4.dp)
                                     .size(24.dp)
                                     .clip(CircleShape)
-                                    .background(Color.Black)
-                                    .border(1.5.dp, Color.White, CircleShape),
+                                    .background(palette.ink)
+                                    .border(1.5.dp, palette.canvas, CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 TextMMD(
                                     "${selIdx + 1}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = palette.canvas,
                                 )
                             }
                         }
@@ -1411,11 +1433,12 @@ fun PhotoPickerScreen(
         }
 
         if (selected.isNotEmpty()) {
+            val palette = LocalSkrivPalette.current
             HorizontalDividerMMD()
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(palette.canvas)
                     .padding(12.dp),
             ) {
                 PrimaryButton(
@@ -1444,6 +1467,7 @@ fun PhotoViewerScreen(
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
         }
     }
+    val palette = LocalSkrivPalette.current
     SkrivScreen(
         title = attachment.filename ?: "Photo",
         onBack = onBack,
@@ -1460,7 +1484,7 @@ fun PhotoViewerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White),
+                .background(palette.canvas),
             contentAlignment = Alignment.Center,
         ) {
             if (bmp != null) {
@@ -1542,7 +1566,7 @@ fun MessageActionsScreen(
                                 .height(52.dp)
                                 .padding(horizontal = 2.dp)
                                 .then(
-                                    if (active) Modifier.border(2.dp, Color.Black, RoundedCornerShape(10.dp))
+                                    if (active) Modifier.border(2.dp, LocalSkrivPalette.current.ink, RoundedCornerShape(10.dp))
                                     else Modifier,
                                 )
                                 .clickable { onReact(emoji) },
@@ -1596,7 +1620,7 @@ fun MessageActionsScreen(
                         if (photoSaved) SkrivIcons.Check else SkrivIcons.Download,
                         null,
                         Modifier.size(24.dp),
-                        tint = Color.Black,
+                        tint = LocalSkrivPalette.current.ink,
                     )
                 }
             }

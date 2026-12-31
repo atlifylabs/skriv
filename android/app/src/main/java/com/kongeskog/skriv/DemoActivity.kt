@@ -4,18 +4,22 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowInsetsControllerCompat
 import com.kongeskog.skriv.ui.ChatScreen
 import com.kongeskog.skriv.ui.ConversationListScreen
 import com.kongeskog.skriv.ui.DesktopSyncScreen
 import com.kongeskog.skriv.ui.NewMessageScreen
-import com.kongeskog.skriv.ui.NoIndication
 import com.kongeskog.skriv.ui.SearchScreen
 import com.kongeskog.skriv.ui.SettingsScreen
+import com.kongeskog.skriv.ui.SkrivAppearance
+import com.kongeskog.skriv.ui.SkrivTheme
 import com.kongeskog.skriv.ui.ThreadDetailsScreen
 import com.kongeskog.skriv.ui.UiAttachment
 import com.kongeskog.skriv.ui.UiContact
@@ -27,20 +31,38 @@ import com.kongeskog.skriv.ui.UiSearchHit
 import com.kongeskog.skriv.ui.UiSettings
 import com.kongeskog.skriv.ui.UiSyncState
 import com.kongeskog.skriv.ui.UiThread
-import com.mudita.mmd.ThemeMMD
 
 /**
- * Interactive sample-data UI showcase (`--es screen list|chat|group|new|details|search|settings|sync`)
+ * Interactive sample-data UI showcase (`--es screen list|chat|group|new|details|search|settings|sync`,
+ * `--ez dark true` or `--es theme dark|light|system`)
  * for verifying E Ink layout and navigation without touching real SMS/MMS.
  */
 class DemoActivity : ComponentActivity() {
     private var activeScreen by mutableStateOf("list")
     private var demoDraft by mutableStateOf("")
     private var demoSent by mutableStateOf("")
+    private var demoAppearance by mutableStateOf(SkrivAppearance.SYSTEM)
+    private var demoDarkOverride by mutableStateOf<Boolean?>(null)
+
+    private fun applyThemeIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.hasExtra("dark")) {
+            demoDarkOverride = intent.getBooleanExtra("dark", false)
+        }
+        intent.getStringExtra("theme")?.let { raw ->
+            demoAppearance = SkrivAppearance.fromKey(raw)
+            demoDarkOverride = when (demoAppearance) {
+                SkrivAppearance.DARK -> true
+                SkrivAppearance.LIGHT -> false
+                SkrivAppearance.SYSTEM -> null
+            }
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         activeScreen = intent.getStringExtra("screen") ?: activeScreen
+        applyThemeIntent(intent)
         if (intent.hasExtra("draft")) {
             demoDraft = intent.getStringExtra("draft") ?: ""
         }
@@ -55,6 +77,7 @@ class DemoActivity : ComponentActivity() {
         setTurnScreenOn(true)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         activeScreen = intent.getStringExtra("screen") ?: "list"
+        applyThemeIntent(intent)
         demoDraft = intent.getStringExtra("draft") ?: ""
         demoSent = intent.getStringExtra("sent") ?: ""
 
@@ -92,14 +115,24 @@ class DemoActivity : ComponentActivity() {
         )
 
         setContent {
+            val isDark = demoDarkOverride ?: demoAppearance.resolveDark(isSystemInDarkTheme())
+            LaunchedEffect(isDark) {
+                val barColor = if (isDark) Color.Black.toArgb() else Color.White.toArgb()
+                @Suppress("DEPRECATION")
+                window.statusBarColor = barColor
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = barColor
+                val ctrl = WindowInsetsControllerCompat(window, window.decorView)
+                ctrl.isAppearanceLightStatusBars = !isDark
+                ctrl.isAppearanceLightNavigationBars = !isDark
+            }
             val sampleChat = if (demoSent.isNotEmpty()) {
                 baseChat + UiMessage("sms:4", 1, "", null, demoSent, "14:23", "Today", 1_700_000_300_000, false, false, UiMessageStatus.Delivered)
             } else {
                 baseChat
             }
-            ThemeMMD {
-                CompositionLocalProvider(LocalIndication provides NoIndication) {
-                    when (activeScreen) {
+            SkrivTheme(appearance = demoAppearance, darkOverride = demoDarkOverride) {
+                when (activeScreen) {
                         "chat" -> ChatScreen(
                             thread = sampleThreads[0],
                             messages = sampleChat,
@@ -176,6 +209,7 @@ class DemoActivity : ComponentActivity() {
                                 desktopSyncEnabled = true,
                                 desktopConnectedCount = 1,
                                 notificationsEnabled = true,
+                                appearanceLabel = demoAppearance.label,
                                 duraSpeedPresent = true,
                                 duraSpeedAllowed = true,
                             ),
@@ -183,6 +217,10 @@ class DemoActivity : ComponentActivity() {
                             onRequestDefaultSms = {},
                             onOpenDesktopSync = { activeScreen = "sync" },
                             onToggleNotifications = {},
+                            onCycleAppearance = {
+                                demoAppearance = demoAppearance.next()
+                                demoDarkOverride = null
+                            },
                             onSelectSim = {},
                         )
                         else -> ConversationListScreen(
@@ -198,7 +236,6 @@ class DemoActivity : ComponentActivity() {
                         )
                     }
                 }
-            }
         }
     }
 }

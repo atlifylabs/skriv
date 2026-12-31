@@ -74,6 +74,7 @@ class SkrivApp : Application() {
         const val KEY_SYNC_ENABLED = "desktop_sync_enabled"
         const val KEY_DIRECT_ONLY = "desktop_direct_only"
         const val KEY_NOTIFICATIONS = "notifications_enabled"
+        const val KEY_APPEARANCE = "appearance_mode"
         const val KEY_ENTER_SENDS = "enter_sends"
         const val KEY_SIM_ID = "selected_sim_id"
 

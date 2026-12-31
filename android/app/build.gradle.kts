@@ -57,7 +57,11 @@ android {
                 "proguard-rules.pro",
             )
             val releaseSigning = signingConfigs.findByName("local")
-            val requireProductionKey = System.getenv("CI") == "true" || project.hasProperty("strictReleaseSigning")
+            val buildingReleaseApk = gradle.startParameter.taskNames.any {
+                it.contains("assembleRelease", ignoreCase = true) || it.contains("bundleRelease", ignoreCase = true)
+            }
+            val requireProductionKey = project.hasProperty("strictReleaseSigning") ||
+                (System.getenv("CI") == "true" && buildingReleaseApk)
             if (releaseSigning == null && requireProductionKey) {
                 error("Missing production release.keystore / skriv.keystore.password — refusing to fall back to debug signing in CI.")
             }

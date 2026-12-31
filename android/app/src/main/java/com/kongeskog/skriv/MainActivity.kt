@@ -21,10 +21,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,10 +31,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowInsetsControllerCompat
 import com.kongeskog.skriv.ffi.FfiInlineAttachment
 import com.kongeskog.skriv.ffi.FfiReactionInput
 import com.kongeskog.skriv.ffi.FfiThreadFlags
@@ -48,12 +50,13 @@ import com.kongeskog.skriv.ui.DesktopSyncScreen
 import com.kongeskog.skriv.ui.MessageActionsScreen
 import com.kongeskog.skriv.ui.NewMessageScreen
 import com.kongeskog.skriv.ui.DuraSpeedScreen
-import com.kongeskog.skriv.ui.NoIndication
 import com.kongeskog.skriv.ui.PhotoPickerScreen
 import com.kongeskog.skriv.ui.PhotoViewerScreen
 import com.kongeskog.skriv.ui.ScanDesktopQrScreen
 import com.kongeskog.skriv.ui.SearchScreen
 import com.kongeskog.skriv.ui.SettingsScreen
+import com.kongeskog.skriv.ui.SkrivAppearance
+import com.kongeskog.skriv.ui.SkrivTheme
 import com.kongeskog.skriv.ui.ThreadDetailsScreen
 import com.kongeskog.skriv.ui.UiAttachment
 import com.kongeskog.skriv.ui.UiContact
@@ -64,7 +67,6 @@ import com.kongeskog.skriv.ui.UiMessageStatus
 import com.kongeskog.skriv.ui.UiReaction
 import com.kongeskog.skriv.ui.UiSettings
 import com.kongeskog.skriv.ui.UiThread
-import com.mudita.mmd.ThemeMMD
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,7 +99,18 @@ class MainActivity : ComponentActivity() {
     private var returnedFromDuraSpeed by mutableStateOf(false)
     private var openedDuraSpeedExternal = false
     private var activityResumed by mutableStateOf(false)
+    private var intentDarkOverride by mutableStateOf<Boolean?>(null)
     private val galleryThumbCache = LruCache<Long, ImageBitmap>(120)
+
+    private fun readDarkOverride(intent: Intent?): Boolean? {
+        if (intent == null) return null
+        if (intent.hasExtra("dark")) return intent.getBooleanExtra("dark", false)
+        return when (intent.getStringExtra("theme")?.lowercase()) {
+            "dark" -> true
+            "light" -> false
+            else -> null
+        }
+    }
 
     private val defaultSmsLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -267,6 +280,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        readDarkOverride(intent)?.let { intentDarkOverride = it }
         extractInitialThread(intent)?.let { tid ->
             pendingNotifThreadId = tid
         }
@@ -275,6 +289,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        intentDarkOverride = readDarkOverride(intent)
         requestMissingPermissions()
         if (SkrivApp.instance.prefs.getBoolean(SkrivApp.KEY_SYNC_ENABLED, false)) {
             runCatching { startForegroundService(Intent(this, SkrivSyncService::class.java)) }
@@ -283,10 +298,23 @@ class MainActivity : ComponentActivity() {
         val initialThreadId = extractInitialThread(intent)
 
         setContent {
-            ThemeMMD {
-                CompositionLocalProvider(LocalIndication provides NoIndication) {
+            val prefs = SkrivApp.instance.prefs
+            var appearance by remember {
+                mutableStateOf(SkrivAppearance.fromKey(prefs.getString(SkrivApp.KEY_APPEARANCE, null)))
+            }
+            val isDark = intentDarkOverride ?: appearance.resolveDark(isSystemInDarkTheme())
+            LaunchedEffect(isDark) {
+                val barColor = if (isDark) Color.Black.toArgb() else Color.White.toArgb()
+                @Suppress("DEPRECATION")
+                window.statusBarColor = barColor
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = barColor
+                val ctrl = WindowInsetsControllerCompat(window, window.decorView)
+                ctrl.isAppearanceLightStatusBars = !isDark
+                ctrl.isAppearanceLightNavigationBars = !isDark
+            }
+            SkrivTheme(appearance = appearance, darkOverride = intentDarkOverride) {
                     val repo = SkrivApp.instance.repo
-                    val prefs = SkrivApp.instance.prefs
                     val syncState by SkrivSyncService.syncStateFlow.collectAsState()
                     val refreshTick by SkrivSyncService.uiRefreshTick.collectAsState()
                     val drafts by SkrivSyncService.draftsFlow.collectAsState()
@@ -768,6 +796,7 @@ class MainActivity : ComponentActivity() {
                                 desktopSyncEnabled = prefs.getBoolean(SkrivApp.KEY_SYNC_ENABLED, false),
                                 desktopConnectedCount = syncState.connectedCount,
                                 notificationsEnabled = notificationsEnabled,
+                                appearanceLabel = appearance.label,
                                 duraSpeedPresent = duraSpeedPresent,
                                 duraSpeedAllowed = duraSpeedAllowed,
                                 sims = repo.listSimSlots(),
@@ -784,6 +813,12 @@ class MainActivity : ComponentActivity() {
                             onToggleNotifications = { v ->
                                 notificationsEnabled = v
                                 prefs.edit().putBoolean(SkrivApp.KEY_NOTIFICATIONS, v).apply()
+                            },
+                            onCycleAppearance = {
+                                val next = appearance.next()
+                                appearance = next
+                                intentDarkOverride = null
+                                prefs.edit().putString(SkrivApp.KEY_APPEARANCE, next.key).apply()
                             },
                             onSelectSim = { id ->
                                 selectedSimId = id
@@ -936,7 +971,6 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
-                }
             }
         }
     }
