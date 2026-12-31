@@ -9363,23 +9363,7 @@ impl SkrivDesktopApp {
                                                     div()
                                                         .flex()
                                                         .items_center()
-                                                        .gap_1p5()
-                                                        .child(
-                                                            div()
-                                                                .font_family(MONO_FONT_FAMILY)
-                                                                .text_size(rems(10.5 / 16.))
-                                                                .text_color(p.fg_muted)
-                                                                .child(concat!(
-                                                                    "Skriv ",
-                                                                    env!("CARGO_PKG_VERSION")
-                                                                )),
-                                                        )
-                                                        .child(
-                                                            div()
-                                                                .text_size(rems(10.5 / 16.))
-                                                                .text_color(p.border_strong)
-                                                                .child("·"),
-                                                        )
+                                                        .gap_1()
                                                         .child(
                                                             div()
                                                                 .id("settings-github-link")
@@ -9388,24 +9372,22 @@ impl SkrivDesktopApp {
                                                                     cx,
                                                                 ))
                                                                 .cursor_pointer()
-                                                                .px_1p5()
-                                                                .py_0p5()
-                                                                .rounded(px(4.))
+                                                                .size(px(22.))
+                                                                .rounded(px(5.))
                                                                 .border_1()
                                                                 .border_color(
                                                                     gpui_kit::transparent_black(),
                                                                 )
+                                                                .flex()
+                                                                .items_center()
+                                                                .justify_center()
                                                                 .hover(move |s| {
                                                                     s.bg(p.bg_surface_hover)
-                                                                        .text_color(p.fg_primary)
                                                                 })
                                                                 .focus_visible(focus_ring(p))
                                                                 .tooltip(tip(
-                                                                    "Open kongeskog/skriv on GitHub",
+                                                                    "GitHub (kongeskog/skriv)",
                                                                 ))
-                                                                .font_family(MONO_FONT_FAMILY)
-                                                                .text_size(rems(10.5 / 16.))
-                                                                .text_color(p.fg_muted)
                                                                 .on_click(cx.listener(
                                                                     |_, ev: &ClickEvent, _, cx| {
                                                                         if ev.standard_click() {
@@ -9424,7 +9406,67 @@ impl SkrivDesktopApp {
                                                                         }
                                                                     },
                                                                 ))
-                                                                .child("GitHub ↗"),
+                                                                .child(icons::github(
+                                                                    13.,
+                                                                    p.fg_muted,
+                                                                )),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .id("settings-version-notes")
+                                                                .track_focus(&self.focus_for(
+                                                                    "settings-version-notes",
+                                                                    cx,
+                                                                ))
+                                                                .cursor_pointer()
+                                                                .px_1p5()
+                                                                .py_0p5()
+                                                                .rounded(px(4.))
+                                                                .border_1()
+                                                                .border_color(
+                                                                    gpui_kit::transparent_black(),
+                                                                )
+                                                                .hover(move |s| {
+                                                                    s.bg(p.bg_surface_hover)
+                                                                        .text_color(p.fg_primary)
+                                                                })
+                                                                .focus_visible(focus_ring(p))
+                                                                .tooltip(tip(concat!(
+                                                                    "View v",
+                                                                    env!("CARGO_PKG_VERSION"),
+                                                                    " release notes"
+                                                                )))
+                                                                .font_family(MONO_FONT_FAMILY)
+                                                                .text_size(rems(10.5 / 16.))
+                                                                .text_color(p.fg_muted)
+                                                                .on_click(cx.listener(
+                                                                    |_, ev: &ClickEvent, _, cx| {
+                                                                        if ev.standard_click() {
+                                                                            cx.open_url(concat!(
+                                                                                "https://github.com/kongeskog/skriv/releases/tag/v",
+                                                                                env!("CARGO_PKG_VERSION")
+                                                                            ));
+                                                                        }
+                                                                    },
+                                                                ))
+                                                                .on_key_down(cx.listener(
+                                                                    |_,
+                                                                     ev: &KeyDownEvent,
+                                                                     _,
+                                                                     cx| {
+                                                                        if is_activate_key(ev) {
+                                                                            cx.open_url(concat!(
+                                                                                "https://github.com/kongeskog/skriv/releases/tag/v",
+                                                                                env!("CARGO_PKG_VERSION")
+                                                                            ));
+                                                                            cx.stop_propagation();
+                                                                        }
+                                                                    },
+                                                                ))
+                                                                .child(concat!(
+                                                                    "Skriv ",
+                                                                    env!("CARGO_PKG_VERSION")
+                                                                )),
                                                         ),
                                                 )
                                                 .child({
