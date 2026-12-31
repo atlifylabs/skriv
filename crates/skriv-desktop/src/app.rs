@@ -5386,6 +5386,7 @@ impl SkrivDesktopApp {
                     .relative()
                     .flex_1()
                     .min_h_0()
+                    .overflow_hidden()
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _, _, cx| {
@@ -5760,6 +5761,7 @@ impl SkrivDesktopApp {
             // Unified Composer (inline image preview strip inside the input box + attach/text/send)
             .child(
                 div()
+                    .occlude()
                     .px_4()
                     .py_2p5()
                     .border_t_1()
@@ -5875,23 +5877,27 @@ impl SkrivDesktopApp {
                                                             .tooltip(tip("Remove photo"))
                                                             .on_mouse_down(
                                                                 MouseButton::Left,
-                                                                cx.listener(
-                                                                    move |this, _, _, cx| {
-                                                                        cx.stop_propagation();
-                                                                        let id_rm = id_rm.clone();
-                                                                        let engine =
-                                                                            this.engine.clone();
-                                                                        this.rt.spawn(async move {
-                                                                            let _ = engine
-                                                                                .remove_local_draft_attachment(
-                                                                                    tid, id_rm,
-                                                                                )
-                                                                                .await;
-                                                                        });
-                                                                        cx.notify();
-                                                                    },
-                                                                ),
+                                                                |_, _, cx| cx.stop_propagation(),
                                                             )
+                                                            .on_click(cx.listener(
+                                                                move |this, ev: &ClickEvent, _, cx| {
+                                                                    if !ev.standard_click() {
+                                                                        return;
+                                                                    }
+                                                                    cx.stop_propagation();
+                                                                    let id_rm = id_rm.clone();
+                                                                    let engine =
+                                                                        this.engine.clone();
+                                                                    this.rt.spawn(async move {
+                                                                        let _ = engine
+                                                                            .remove_local_draft_attachment(
+                                                                                tid, id_rm,
+                                                                            )
+                                                                            .await;
+                                                                    });
+                                                                    cx.notify();
+                                                                },
+                                                            ))
                                                             .child("×"),
                                                     )
                                                     .into_any_element()
@@ -5920,6 +5926,9 @@ impl SkrivDesktopApp {
                                                     )
                                                     .child(
                                                         div()
+                                                            .id(SharedString::from(format!(
+                                                                "att-rm-{att_id}"
+                                                            )))
                                                             .cursor_pointer()
                                                             .px_1()
                                                             .text_xs()
@@ -5929,23 +5938,27 @@ impl SkrivDesktopApp {
                                                             })
                                                             .on_mouse_down(
                                                                 MouseButton::Left,
-                                                                cx.listener(
-                                                                    move |this, _, _, cx| {
-                                                                        cx.stop_propagation();
-                                                                        let id_rm = id_rm.clone();
-                                                                        let engine =
-                                                                            this.engine.clone();
-                                                                        this.rt.spawn(async move {
-                                                                            let _ = engine
-                                                                                .remove_local_draft_attachment(
-                                                                                    tid, id_rm,
-                                                                                )
-                                                                                .await;
-                                                                        });
-                                                                        cx.notify();
-                                                                    },
-                                                                ),
+                                                                |_, _, cx| cx.stop_propagation(),
                                                             )
+                                                            .on_click(cx.listener(
+                                                                move |this, ev: &ClickEvent, _, cx| {
+                                                                    if !ev.standard_click() {
+                                                                        return;
+                                                                    }
+                                                                    cx.stop_propagation();
+                                                                    let id_rm = id_rm.clone();
+                                                                    let engine =
+                                                                        this.engine.clone();
+                                                                    this.rt.spawn(async move {
+                                                                        let _ = engine
+                                                                            .remove_local_draft_attachment(
+                                                                                tid, id_rm,
+                                                                            )
+                                                                            .await;
+                                                                    });
+                                                                    cx.notify();
+                                                                },
+                                                            ))
                                                             .child("×"),
                                                     )
                                                     .into_any_element()
@@ -6150,6 +6163,7 @@ impl SkrivDesktopApp {
         }
 
         if !q.body.is_empty() {
+            let overlays_clear = !self.has_modal() && self.lightbox_path.is_none();
             bubble = bubble.child(
                 div()
                     .min_w_0()
@@ -6164,6 +6178,7 @@ impl SkrivDesktopApp {
                         p.accent_amber,
                         p,
                         self.dark_mode,
+                        overlays_clear,
                     )),
             );
         }
@@ -6533,6 +6548,7 @@ impl SkrivDesktopApp {
                 match_color,
                 p,
                 self.dark_mode,
+                overlays_clear,
             );
 
             bubble = bubble.child(
@@ -7426,14 +7442,15 @@ impl SkrivDesktopApp {
                 .flex()
                 .items_center()
                 .justify_center()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _, window, cx| {
+                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
+                    if ev.standard_click() {
                         this.close_all_modals(Some(window), cx);
-                    }),
-                )
+                    }
+                }))
                 .child(
                     div()
+                        .id("modal-card")
                         .track_focus(&self.modal_focus_handle)
                         .w(width)
                         .max_w(relative(0.92))
@@ -7446,6 +7463,7 @@ impl SkrivDesktopApp {
                         .flex()
                         .flex_col()
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(|_, _, cx| cx.stop_propagation())
                         .child(
                             div()
                                 .flex_shrink_0()
@@ -7561,17 +7579,18 @@ impl SkrivDesktopApp {
                         .items_center()
                         .justify_center()
                         .p_8()
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, _, cx| {
-                                if this.lightbox_menu_pos.is_some() {
-                                    this.lightbox_menu_pos = None;
-                                } else {
-                                    this.lightbox_path = None;
-                                }
-                                cx.notify();
-                            }),
-                        )
+                        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                        .on_click(cx.listener(|this, ev: &ClickEvent, _, cx| {
+                            if !ev.standard_click() {
+                                return;
+                            }
+                            if this.lightbox_menu_pos.is_some() {
+                                this.lightbox_menu_pos = None;
+                            } else {
+                                this.lightbox_path = None;
+                            }
+                            cx.notify();
+                        }))
                         .child(
                             div()
                                 .id("lightbox-img")
@@ -7585,6 +7604,7 @@ impl SkrivDesktopApp {
                                         cx.stop_propagation();
                                     }),
                                 )
+                                .on_click(|_, _, cx| cx.stop_propagation())
                                 .on_mouse_down(
                                     MouseButton::Right,
                                     cx.listener(|this, ev: &MouseDownEvent, _, cx| {
@@ -7618,6 +7638,7 @@ impl SkrivDesktopApp {
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                         cx.stop_propagation()
                                     })
+                                    .on_click(|_, _, cx| cx.stop_propagation())
                                     .child(
                                         div()
                                             .id("lightbox-ctx-copy")
@@ -7688,14 +7709,15 @@ impl SkrivDesktopApp {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, window, cx| {
+                            .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                            .on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
+                                if ev.standard_click() {
                                     this.close_all_modals(Some(window), cx);
-                                }),
-                            )
+                                }
+                            }))
                             .child(
                                 div()
+                                    .id("qj-card")
                                     .w(self.sp(540.))
                                     .max_w(relative(0.92))
                                     .h(self.sp(460.))
@@ -7710,6 +7732,7 @@ impl SkrivDesktopApp {
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                         cx.stop_propagation()
                                     })
+                                    .on_click(|_, _, cx| cx.stop_propagation())
                                 .child(
                                     div()
                                         .flex_shrink_0()
@@ -9711,6 +9734,7 @@ fn selectable_message_html(
     match_color: Hsla,
     p: PostPalette,
     dark_mode: bool,
+    allow_links: bool,
 ) -> gpui_kit::base::TextView {
     let html = format_message_html(text, match_ranges);
     let style = gpui_kit::base::TextViewStyle::default()
@@ -9726,8 +9750,8 @@ fn selectable_message_html(
         });
     gpui_kit::base::TextView::html(id, html)
         .selectable(true)
-        .on_link_click(|url, ev, _, cx| {
-            if ev.standard_click() {
+        .on_link_click(move |url, ev, _, cx| {
+            if allow_links && ev.standard_click() {
                 cx.open_url(url);
             }
         })
