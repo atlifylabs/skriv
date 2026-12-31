@@ -510,7 +510,7 @@
         <a class="btn" href="https://github.com/kongeskog/skriv">Source code</a>
       </div>
       <div class="meta-line">
-        v0.1.0 · MIT License · <a href="https://github.com/kongeskog/skriv/releases/latest">All releases &amp; checksums</a>
+        <span id="releaseVersionMeta">v0.1.2</span> · MIT License · <a href="https://github.com/kongeskog/skriv/releases/latest">All releases &amp; checksums</a>
       </div>
 
       <div class="demo-frame">
@@ -746,7 +746,7 @@
 
     <section id="download">
       <div class="container">
-        <h2>Download · v0.1.0</h2>
+        <h2 id="downloadHeading">Download · v0.1.2</h2>
 
         <div class="dl-list">
           <div class="dl-row">
@@ -754,32 +754,32 @@
               <div class="dl-name">Mudita Kompakt</div>
               <div class="dl-meta">Android 12+ · arm64-v8a</div>
             </div>
-            <a class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-android-arm64.apk">skriv-0.1.0-android-arm64.apk</a>
+            <a id="dl-android" class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-android-arm64.apk">skriv-0.1.0-android-arm64.apk</a>
           </div>
           <div class="dl-row">
             <div>
               <div class="dl-name">Windows</div>
               <div class="dl-meta">Windows 10/11 · x86_64</div>
             </div>
-            <a class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-windows-x86_64.exe">skriv-0.1.0-windows-x86_64.exe</a>
+            <a id="dl-windows" class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.2/skriv-0.1.2-windows-x86_64.exe">skriv-0.1.2-windows-x86_64.exe</a>
           </div>
           <div class="dl-row">
             <div>
               <div class="dl-name">macOS</div>
               <div class="dl-meta">Apple Silicon · arm64 DMG</div>
             </div>
-            <a class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-macos-arm64.dmg">skriv-0.1.0-macos-arm64.dmg</a>
+            <a id="dl-macos" class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.2/skriv-0.1.2-macos-arm64.dmg">skriv-0.1.2-macos-arm64.dmg</a>
           </div>
           <div class="dl-row">
             <div>
               <div class="dl-name">Linux</div>
               <div class="dl-meta">x86_64 · Wayland / X11</div>
             </div>
-            <a class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-linux-x86_64.tar.gz">skriv-0.1.0-linux-x86_64.tar.gz</a>
+            <a id="dl-linux" class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.2/skriv-0.1.2-linux-x86_64.tar.gz">skriv-0.1.2-linux-x86_64.tar.gz</a>
           </div>
         </div>
 
-        <div class="checksum">
+        <div class="checksum" id="apkChecksum">
           APK SHA-256: eebb4616114ab436ae87a5602a6f648e2250b838763099a9aba571204e8ca3ad
         </div>
 
@@ -789,7 +789,7 @@
             Skriv is currently ad-hoc signed rather than notarized with a paid Apple Developer certificate, so macOS Gatekeeper will warn on the first launch after downloading from a browser.
           </p>
           <ol>
-            <li>Open <code>skriv-0.1.0-macos-arm64.dmg</code> and drag <strong>Skriv.app</strong> into <strong>Applications</strong>.</li>
+            <li>Open <code id="macDmgName">skriv-0.1.2-macos-arm64.dmg</code> and drag <strong>Skriv.app</strong> into <strong>Applications</strong>.</li>
             <li>Double-click <strong>Skriv</strong> once (dismiss the warning dialog), then open <strong>System Settings → Privacy &amp; Security</strong>, scroll down, and click <strong>Open Anyway</strong>.</li>
           </ol>
           <p>If macOS still shows a "damaged" alert instead of <em>Open Anyway</em>, clear the browser quarantine flag once in Terminal:</p>
@@ -827,6 +827,62 @@
         document.getElementById('tab-kompakt').classList.toggle('hidden', target !== 'kompakt');
       });
     });
+
+    // Keep downloads, version labels, and APK SHA-256 automatically synced with GitHub Releases
+    (() => {
+      const PLATFORMS = [
+        { id: 'dl-android', suffix: '-android-arm64.apk' },
+        { id: 'dl-windows', suffix: '-windows-x86_64.exe' },
+        { id: 'dl-macos', suffix: '-macos-arm64.dmg' },
+        { id: 'dl-linux', suffix: '-linux-x86_64.tar.gz' },
+      ];
+      fetch('https://api.github.com/repos/kongeskog/skriv/releases?per_page=10', {
+        headers: { Accept: 'application/vnd.github+json' },
+      })
+        .then(r => (r.ok ? r.json() : null))
+        .then(releases => {
+          if (!Array.isArray(releases)) return;
+          const published = releases.filter(r => r && !r.draft && !r.prerelease);
+          if (!published.length) return;
+
+          const latestTag = published[0].tag_name;
+          if (latestTag) {
+            const metaEl = document.getElementById('releaseVersionMeta');
+            const headEl = document.getElementById('downloadHeading');
+            if (metaEl) metaEl.textContent = latestTag;
+            if (headEl) headEl.textContent = `Download · ${latestTag}`;
+          }
+
+          for (const plat of PLATFORMS) {
+            let found = null;
+            for (const rel of published) {
+              const asset = (rel.assets || []).find(
+                a => typeof a.name === 'string' && a.name.endsWith(plat.suffix)
+              );
+              if (asset && asset.browser_download_url) {
+                found = asset;
+                break;
+              }
+            }
+            if (!found) continue;
+            const link = document.getElementById(plat.id);
+            if (link) {
+              link.href = found.browser_download_url;
+              link.textContent = found.name;
+            }
+            if (plat.id === 'dl-macos') {
+              const dmgEl = document.getElementById('macDmgName');
+              if (dmgEl) dmgEl.textContent = found.name;
+            }
+            if (plat.id === 'dl-android' && typeof found.digest === 'string') {
+              const sha = found.digest.replace(/^sha256:/i, '').trim();
+              const csEl = document.getElementById('apkChecksum');
+              if (sha && csEl) csEl.textContent = `APK SHA-256: ${sha}`;
+            }
+          }
+        })
+        .catch(() => { /* keep static fallback links */ });
+    })();
 
     // Copy button for macOS Terminal command
     const copyBtn = document.getElementById('copyMacCmd');

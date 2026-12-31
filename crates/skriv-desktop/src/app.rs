@@ -3097,10 +3097,11 @@ impl SkrivDesktopApp {
                 .gap_3()
                 .size_full()
                 .px_3()
-                // Left: brand + live sync indicator (never prematurely squashed on resize or 150% zoom)
+                // Left: equal-flex wing so status text changes NEVER shift the centered search pill
                 .child(
                     div()
-                        .flex_shrink_0()
+                        .flex_1()
+                        .min_w_0()
                         .flex()
                         .items_center()
                         .gap_2()
@@ -3117,6 +3118,7 @@ impl SkrivDesktopApp {
                             div()
                                 .id("nav-sync-status")
                                 .track_focus(&self.focus_for("nav-sync-status", cx))
+                                .min_w_0()
                                 .occlude()
                                 .cursor_pointer()
                                 .px_2()
@@ -3149,18 +3151,23 @@ impl SkrivDesktopApp {
                                 )
                                 .child(
                                     div()
+                                        .min_w_0()
                                         .text_xs()
                                         .text_color(p.fg_muted)
-                                        .whitespace_nowrap()
+                                        .truncate()
                                         .child(status_label),
                                 ),
                         ),
                 )
-                // Center: flexible centered global search pill (gracefully narrows before status ever truncates)
+                // Center: fixed-width centered global search pill (pinned at exact window center; 0px shift)
+                // Compensate for TitleBar's asymmetric OS caption buttons (Windows: 102px right vs 12px left;
+                // macOS: 80px left traffic lights vs 0px right) so the pill sits at exact W/2.
                 .child(
                     div()
-                        .flex_1()
-                        .min_w(px(120.))
+                        .flex_shrink_0()
+                        .w(px(320.))
+                        .when(cfg!(target_os = "windows"), |el| el.ml(px(90.)))
+                        .when(cfg!(target_os = "macos"), |el| el.mr(px(80.)))
                         .flex()
                         .items_center()
                         .justify_center()
@@ -3171,7 +3178,6 @@ impl SkrivDesktopApp {
                                 .occlude()
                                 .cursor_pointer()
                                 .w_full()
-                                .max_w(px(340.))
                                 .h(self.sp(25.))
                                 .px_2p5()
                                 .rounded(px(7.))
@@ -3233,10 +3239,11 @@ impl SkrivDesktopApp {
                                 ),
                         ),
                 )
-                // Right: settings control
+                // Right: equal-flex wing mirroring Left so Center stays mathematically centered
                 .child(
                     div()
-                        .flex_shrink_0()
+                        .flex_1()
+                        .min_w_0()
                         .flex()
                         .items_center()
                         .justify_end()
@@ -5123,156 +5130,6 @@ impl SkrivDesktopApp {
                             }),
                     )
             })
-            // Inline Ctrl+F Find-in-Conversation Bar (Slack / Antigravity style)
-            .when(self.thread_find_open, |el| {
-                let find_q = self.thread_find_input.read(cx).value().trim().to_string();
-                let total = self.thread_find_hits.len();
-                let count_label = if find_q.is_empty() {
-                    String::new()
-                } else if total == 0 {
-                    "No matches".to_string()
-                } else {
-                    format!("{} of {}", self.thread_find_idx + 1, total)
-                };
-                el.child(
-                    div()
-                        .px_5()
-                        .py_2()
-                        .border_b_1()
-                        .border_color(p.border_hairline)
-                        .bg(p.bg_surface)
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap_3()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .flex_1()
-                                .max_w(px(340.))
-                                .child(icons::search(13., p.fg_muted))
-                                .child(
-                                    div().flex_1().child(
-                                        Input::new(&self.thread_find_input)
-                                            .small()
-                                            .h(self.sp(28.)),
-                                    ),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_1()
-                                .when(!count_label.is_empty(), |row| {
-                                    row.child(
-                                        div()
-                                            .pr_2()
-                                            .font_family(MONO_FONT_FAMILY)
-                                            .text_xs()
-                                            .text_color(if total == 0 {
-                                                p.accent_red
-                                            } else {
-                                                p.fg_muted
-                                            })
-                                            .child(count_label),
-                                    )
-                                })
-                                .child(
-                                    div()
-                                        .id("find-prev")
-                                        .track_focus(&self.focus_for("find-prev", cx))
-                                        .cursor_pointer()
-                                        .size(px(26.))
-                                        .rounded(px(6.))
-                                        .border_1()
-                                        .border_color(gpui_kit::transparent_black())
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .hover(move |s| s.bg(p.bg_surface_hover))
-                                        .focus_visible(focus_ring(p))
-                                        .tooltip(tip("Older match (Ctrl+G / Enter / ↑)"))
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.step_thread_find(-1, Some(window), cx);
-                                        }))
-                                        .on_key_down(cx.listener(
-                                            |this, ev: &KeyDownEvent, window, cx| {
-                                                if is_activate_key(ev) {
-                                                    this.step_thread_find(-1, Some(window), cx);
-                                                    cx.stop_propagation();
-                                                }
-                                            },
-                                        ))
-                                        .child(icons::chevron_up(
-                                            14.,
-                                            if total > 0 { p.fg_secondary } else { p.fg_muted },
-                                        )),
-                                )
-                                .child(
-                                    div()
-                                        .id("find-next")
-                                        .track_focus(&self.focus_for("find-next", cx))
-                                        .cursor_pointer()
-                                        .size(px(26.))
-                                        .rounded(px(6.))
-                                        .border_1()
-                                        .border_color(gpui_kit::transparent_black())
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .hover(move |s| s.bg(p.bg_surface_hover))
-                                        .focus_visible(focus_ring(p))
-                                        .tooltip(tip("Newer match (Ctrl+Shift+G / Shift+Enter / ↓)"))
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.step_thread_find(1, Some(window), cx);
-                                        }))
-                                        .on_key_down(cx.listener(
-                                            |this, ev: &KeyDownEvent, window, cx| {
-                                                if is_activate_key(ev) {
-                                                    this.step_thread_find(1, Some(window), cx);
-                                                    cx.stop_propagation();
-                                                }
-                                            },
-                                        ))
-                                        .child(icons::chevron_down(
-                                            14.,
-                                            if total > 0 { p.fg_secondary } else { p.fg_muted },
-                                        )),
-                                )
-                                .child(
-                                    div()
-                                        .id("find-close")
-                                        .track_focus(&self.focus_for("find-close", cx))
-                                        .cursor_pointer()
-                                        .size(px(26.))
-                                        .rounded(px(6.))
-                                        .border_1()
-                                        .border_color(gpui_kit::transparent_black())
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .hover(move |s| s.bg(p.bg_surface_hover))
-                                        .focus_visible(focus_ring(p))
-                                        .tooltip(tip("Close (Esc)"))
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.close_thread_find(Some(window), cx);
-                                        }))
-                                        .on_key_down(cx.listener(
-                                            |this, ev: &KeyDownEvent, window, cx| {
-                                                if is_activate_key(ev) {
-                                                    this.close_thread_find(Some(window), cx);
-                                                    cx.stop_propagation();
-                                                }
-                                            },
-                                        ))
-                                        .child(icons::x(13., p.fg_muted)),
-                                ),
-                        ),
-                )
-            })
             // Message timeline with direct-child ScrollHandle (supports exact scroll_to_item for Ctrl+F!)
             .child(
                 div()
@@ -5426,6 +5283,179 @@ impl SkrivDesktopApp {
                             }),
                     )
                     .vertical_scrollbar(&self.messages_scroll)
+                    // Floating Ctrl+F Find-in-Conversation overlay (0px layout shift on header & messages)
+                    .when(self.thread_find_open, |el| {
+                        let find_q = self.thread_find_input.read(cx).value().trim().to_string();
+                        let total = self.thread_find_hits.len();
+                        let count_label = if find_q.is_empty() {
+                            String::new()
+                        } else if total == 0 {
+                            "0/0".to_string()
+                        } else {
+                            format!("{}/{}", self.thread_find_idx + 1, total)
+                        };
+                        el.child(
+                            div()
+                                .id("thread-find-floating")
+                                .absolute()
+                                .top(px(10.))
+                                .right(px(22.))
+                                .w(self.sp(380.))
+                                .max_w(px(440.))
+                                .px_2p5()
+                                .py_1p5()
+                                .rounded(px(10.))
+                                .bg(p.bg_surface)
+                                .border_1()
+                                .border_color(p.border_strong)
+                                .shadow_md()
+                                .occlude()
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(icons::search(13., p.fg_muted).flex_shrink_0())
+                                .child(
+                                    div().flex_1().min_w_0().child(
+                                        Input::new(&self.thread_find_input)
+                                            .small()
+                                            .h(self.sp(26.)),
+                                    ),
+                                )
+                                .when(!count_label.is_empty(), |row| {
+                                    row.child(
+                                        div()
+                                            .flex_shrink_0()
+                                            .font_family(MONO_FONT_FAMILY)
+                                            .text_xs()
+                                            .text_color(if total == 0 {
+                                                p.accent_red
+                                            } else {
+                                                p.fg_muted
+                                            })
+                                            .child(count_label),
+                                    )
+                                })
+                                .child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .flex()
+                                        .items_center()
+                                        .gap_0p5()
+                                        .child(
+                                            div()
+                                                .id("find-prev")
+                                                .track_focus(&self.focus_for("find-prev", cx))
+                                                .cursor_pointer()
+                                                .size(px(24.))
+                                                .rounded(px(6.))
+                                                .border_1()
+                                                .border_color(gpui_kit::transparent_black())
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .hover(move |s| s.bg(p.bg_surface_hover))
+                                                .focus_visible(focus_ring(p))
+                                                .tooltip(tip("Older match (Ctrl+G / Enter / ↑)"))
+                                                .on_click(cx.listener(|this, _, window, cx| {
+                                                    this.step_thread_find(-1, Some(window), cx);
+                                                }))
+                                                .on_key_down(cx.listener(
+                                                    |this, ev: &KeyDownEvent, window, cx| {
+                                                        if is_activate_key(ev) {
+                                                            this.step_thread_find(
+                                                                -1,
+                                                                Some(window),
+                                                                cx,
+                                                            );
+                                                            cx.stop_propagation();
+                                                        }
+                                                    },
+                                                ))
+                                                .child(icons::chevron_up(
+                                                    14.,
+                                                    if total > 0 {
+                                                        p.fg_secondary
+                                                    } else {
+                                                        p.fg_muted
+                                                    },
+                                                )),
+                                        )
+                                        .child(
+                                            div()
+                                                .id("find-next")
+                                                .track_focus(&self.focus_for("find-next", cx))
+                                                .cursor_pointer()
+                                                .size(px(24.))
+                                                .rounded(px(6.))
+                                                .border_1()
+                                                .border_color(gpui_kit::transparent_black())
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .hover(move |s| s.bg(p.bg_surface_hover))
+                                                .focus_visible(focus_ring(p))
+                                                .tooltip(tip(
+                                                    "Newer match (Ctrl+Shift+G / Shift+Enter / ↓)",
+                                                ))
+                                                .on_click(cx.listener(|this, _, window, cx| {
+                                                    this.step_thread_find(1, Some(window), cx);
+                                                }))
+                                                .on_key_down(cx.listener(
+                                                    |this, ev: &KeyDownEvent, window, cx| {
+                                                        if is_activate_key(ev) {
+                                                            this.step_thread_find(
+                                                                1,
+                                                                Some(window),
+                                                                cx,
+                                                            );
+                                                            cx.stop_propagation();
+                                                        }
+                                                    },
+                                                ))
+                                                .child(icons::chevron_down(
+                                                    14.,
+                                                    if total > 0 {
+                                                        p.fg_secondary
+                                                    } else {
+                                                        p.fg_muted
+                                                    },
+                                                )),
+                                        )
+                                        .child(
+                                            div()
+                                                .id("find-close")
+                                                .track_focus(&self.focus_for("find-close", cx))
+                                                .cursor_pointer()
+                                                .size(px(24.))
+                                                .rounded(px(6.))
+                                                .border_1()
+                                                .border_color(gpui_kit::transparent_black())
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .hover(move |s| s.bg(p.bg_surface_hover))
+                                                .focus_visible(focus_ring(p))
+                                                .tooltip(tip("Close (Esc)"))
+                                                .on_click(cx.listener(|this, _, window, cx| {
+                                                    this.close_thread_find(Some(window), cx);
+                                                }))
+                                                .on_key_down(cx.listener(
+                                                    |this, ev: &KeyDownEvent, window, cx| {
+                                                        if is_activate_key(ev) {
+                                                            this.close_thread_find(
+                                                                Some(window),
+                                                                cx,
+                                                            );
+                                                            cx.stop_propagation();
+                                                        }
+                                                    },
+                                                ))
+                                                .child(icons::x(13., p.fg_muted)),
+                                        ),
+                                ),
+                        )
+                    })
                     // Floating "Jump to latest" pill when scrolled up or viewing older history
                     .when(show_jump_bottom, |el| {
                         el.child(
