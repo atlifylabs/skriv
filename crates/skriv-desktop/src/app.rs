@@ -2941,7 +2941,7 @@ impl SkrivDesktopApp {
 
     // --- Rendering ---
 
-    fn render_title_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_title_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = self.palette();
         let direct_only = self.direct_only;
         let (dot_color, status_label, status_tip) = match &self.connection {
@@ -3018,24 +3018,14 @@ impl SkrivDesktopApp {
             }
         };
 
-        let pill_w = 320.0_f32;
-        let center_ml = if cfg!(target_os = "windows") {
-            // TitleBar has 12px left padding & 102px right caption buttons -> inner center is 45px left of W/2
-            -pill_w / 2.0 + 45.0
-        } else if cfg!(target_os = "macos") {
-            // TitleBar has 80px left traffic-light padding & 0px right -> inner center is 40px right of W/2
-            -pill_w / 2.0 - 40.0
-        } else {
-            -pill_w / 2.0
-        };
-        // Max width on the left wing stops 10px before the centered search pill — zero wasted dead zone
-        let left_pr = if cfg!(target_os = "windows") {
-            pill_w / 2.0 - 45.0 + 22.0
-        } else if cfg!(target_os = "macos") {
-            pill_w / 2.0 + 40.0 + 22.0
-        } else {
-            pill_w / 2.0 + 22.0
-        };
+        let win_w = f32::from(window.viewport_size().width).max(600.0);
+        let pill_w = (win_w * 0.36).clamp(200.0, 320.0);
+        // TitleBar starts our child at x = 80px on macOS (traffic lights) and 12px on Windows/Linux
+        let bar_x0 = if cfg!(target_os = "macos") { 80.0 } else { 12.0 };
+        let pill_left_win = ((win_w - pill_w) * 0.5).max(bar_x0 + 120.0);
+        let pill_left_rel = (pill_left_win - bar_x0).max(0.0);
+        // Left wing starts at bar_x0 + 12px (`px_3`), so stop cleanly 8px before the search pill
+        let left_max_w = (pill_left_win - 8.0 - (bar_x0 + 12.0)).max(64.0);
 
         TitleBar::new().h(self.sp(38.)).child(
             div()
@@ -3045,11 +3035,10 @@ impl SkrivDesktopApp {
                 .justify_between()
                 .size_full()
                 .px_3()
-                // Left: brand + live sync status (uses full space all the way up to the search pill)
+                // Left: brand + live sync status (uses exact full width up to 8px before search pill)
                 .child(
                     div()
-                        .max_w(relative(0.5))
-                        .pr(px(left_pr))
+                        .max_w(px(left_max_w))
                         .min_w_0()
                         .flex()
                         .items_center()
@@ -3108,14 +3097,13 @@ impl SkrivDesktopApp {
                                 ),
                         ),
                 )
-                // Center: absolute-pinned search pill at exact window W/2 (0px shift, zero dead zone)
+                // Center: absolute-pinned search pill at exact window W/2 (0px shift, exact 8px clearance)
                 .child(
                     div()
                         .id("nav-global-search")
                         .track_focus(&self.focus_for("nav-global-search", cx))
                         .absolute()
-                        .left(relative(0.5))
-                        .ml(px(center_ml))
+                        .left(px(pill_left_rel))
                         .top((self.sp(38.) - self.sp(25.)) * 0.5)
                         .w(px(pill_w))
                         .h(self.sp(25.))
@@ -8807,7 +8795,7 @@ impl Render for SkrivDesktopApp {
                         }
                     }),
                 )
-                .child(self.render_title_bar(cx))
+                .child(self.render_title_bar(window, cx))
                 .child(if show_onboarding {
                     self.render_unpaired_onboarding(cx).into_any_element()
                 } else {
