@@ -1088,9 +1088,62 @@ async fn sync_loop(inner: Arc<ClientInner>) {
         }
 
         let direct_only = inner.direct_only.load(Ordering::Relaxed);
+        let custom_relay = inner
+            .custom_relay
+            .read()
+            .map(|s| s.clone())
+            .unwrap_or_default();
+        let custom_opt = (!custom_relay.trim().is_empty()).then_some(custom_relay.trim());
         let mut dial_addr = addr;
+
+        // Seed the phone's fixed LAN port (47921) alongside any previously seen IP addresses
+        // so phones upgraded from older ephemeral-port builds reconnect immediately on Wi-Fi.
+        let fixed_lan_hints: Vec<TransportAddr> = dial_addr
+            .addrs
+            .iter()
+            .filter_map(|a| match a {
+                TransportAddr::Ip(sock) if sock.port() != crate::server::DEFAULT_LAN_PORT => {
+                    Some(TransportAddr::Ip(std::net::SocketAddr::new(
+                        sock.ip(),
+                        crate::server::DEFAULT_LAN_PORT,
+                    )))
+                }
+                _ => None,
+            })
+            .collect();
+        dial_addr.addrs.extend(fixed_lan_hints);
+
         if direct_only {
             dial_addr.addrs.retain(|a| matches!(a, TransportAddr::Ip(_)));
+        } else if inner.use_n0_preset {
+            if let Some(active_relays) = crate::configured_relay_urls(custom_opt) {
+                // Drop stale cached relays (e.g. from before migrating to Atlify or after
+                // changing custom relays).
+                dial_addr.addrs.retain(|a| match a {
+                    TransportAddr::Relay(r) => active_relays.contains(r),
+                    _ => true,
+                });
+                let has_active_relay = dial_addr
+                    .addrs
+                    .iter()
+                    .any(|a| matches!(a, TransportAddr::Relay(_)));
+                if !has_active_relay || currently_offline {
+                    // IMPORTANT (Iroh 1.7): `resolve_remote` skips Pkarr/DNS lookup whenever
+                    // `EndpointAddr::addrs` is non-empty! So when we have no valid active relay
+                    // (or a prior dial failed), clear stale IPs so Iroh queries DNS/Pkarr for
+                    // the phone's live home relay (unless a single custom relay is configured).
+                    dial_addr = if active_relays.len() == 1 {
+                        EndpointAddr::from_parts(
+                            dial_addr.id,
+                            [TransportAddr::Relay(active_relays[0].clone())],
+                        )
+                    } else {
+                        EndpointAddr::new(dial_addr.id)
+                    };
+                }
+            } else if currently_offline {
+                dial_addr = EndpointAddr::new(dial_addr.id);
+            }
         }
 
         let ep = inner.endpoint.lock().await.clone();
@@ -1105,9 +1158,7 @@ async fn sync_loop(inner: Arc<ClientInner>) {
                 backoff_secs = 1;
                 *inner.active_conn.lock().await = Some(conn.clone());
                 let (direct, rtt_ms) = inspect_path(&conn);
-                if direct {
-                    remember_direct_ip(&inner.store, &conn);
-                }
+                remember_active_path(&inner.store, &conn, custom_opt);
                 let _ = inner
                     .events
                     .send(DesktopEvent::ConnectionChanged(
@@ -1152,7 +1203,14 @@ async fn sync_loop(inner: Arc<ClientInner>) {
                                 if changed {
                                     last_path = next_path;
                                     if next_path.0 {
-                                        remember_direct_ip(&watch_inner.store, &watch_conn);
+                                        let custom_relay = watch_inner
+                                            .custom_relay
+                                            .read()
+                                            .map(|s| s.clone())
+                                            .unwrap_or_default();
+                                        let custom_opt = (!custom_relay.trim().is_empty())
+                                            .then_some(custom_relay.trim());
+                                        remember_active_path(&watch_inner.store, &watch_conn, custom_opt);
                                     }
                                     let _ = watch_inner
                                         .events
@@ -1293,7 +1351,13 @@ async fn run_push_stream(inner: &ClientInner, conn: &Connection, phone_name: &st
         // Refresh path RTT indicator occasionally & save fresh direct LAN IP
         let (direct, rtt_ms) = inspect_path(conn);
         if direct {
-            remember_direct_ip(&inner.store, conn);
+            let custom_relay = inner
+                .custom_relay
+                .read()
+                .map(|s| s.clone())
+                .unwrap_or_default();
+            let custom_opt = (!custom_relay.trim().is_empty()).then_some(custom_relay.trim());
+            remember_active_path(&inner.store, conn, custom_opt);
         }
         let _ = inner
             .events
@@ -1490,9 +1554,9 @@ async fn send_rpc(conn: &Connection, req: &ClientRequest) -> Result<ServerRespon
     Ok(resp)
 }
 
-fn remember_direct_ip(store: &SkrivStore, conn: &Connection) {
+fn remember_active_path(store: &SkrivStore, conn: &Connection, custom_relay: Option<&str>) {
     let paths = conn.paths();
-    let Some(sel) = paths.iter().find(|p| p.is_selected() && p.is_ip()) else {
+    let Some(sel) = paths.iter().find(|p| p.is_selected()) else {
         return;
     };
     let remote = sel.remote_addr().clone();
@@ -1502,7 +1566,18 @@ fn remember_direct_ip(store: &SkrivStore, conn: &Connection) {
     let Ok(mut addr) = serde_json::from_str::<EndpointAddr>(&raw) else {
         return;
     };
-    if addr.addrs.insert(remote) {
+    let mut changed = addr.addrs.insert(remote);
+    if let Some(active_relays) = crate::configured_relay_urls(custom_relay) {
+        let before = addr.addrs.len();
+        addr.addrs.retain(|a| match a {
+            TransportAddr::Relay(r) => active_relays.contains(r),
+            _ => true,
+        });
+        if addr.addrs.len() != before {
+            changed = true;
+        }
+    }
+    if changed {
         if let Ok(updated) = serde_json::to_string(&addr) {
             let _ = store.set_meta(META_PAIRED_ADDR, &updated);
         }

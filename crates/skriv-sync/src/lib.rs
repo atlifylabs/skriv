@@ -77,20 +77,23 @@ fn build_atlify_relay_mode(custom_urls: Option<Vec<RelayUrl>>, token: Option<&st
     RelayMode::Custom(RelayMap::from_iter(configs))
 }
 
+fn clean_token(raw: &str) -> Option<String> {
+    let s = raw
+        .trim()
+        .trim_matches('"')
+        .trim_matches('\'')
+        .trim();
+    (!s.is_empty()).then(|| s.to_owned())
+}
+
 /// Returns a `RelayMode::Custom` using an explicit user-configured relay list if provided,
 /// otherwise the Atlify relay cluster when `ATLIFY_RELAY_TOKEN` is present (or `ATLIFY_RELAYS`),
 /// falling back cleanly to `RelayMode::Default` for source builds without a token.
 pub fn atlify_relay_mode_with_override(custom_raw: Option<&str>) -> RelayMode {
     let token = std::env::var("ATLIFY_RELAY_TOKEN")
         .ok()
-        .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            option_env!("ATLIFY_RELAY_TOKEN")
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(ToOwned::to_owned)
-        });
+        .and_then(|s| clean_token(&s))
+        .or_else(|| option_env!("ATLIFY_RELAY_TOKEN").and_then(clean_token));
 
     let ui_urls = custom_raw
         .and_then(|raw| parse_custom_relay_urls(raw).ok())
@@ -104,6 +107,16 @@ pub fn atlify_relay_mode_with_override(custom_raw: Option<&str>) -> RelayMode {
     });
 
     build_atlify_relay_mode(custom_urls, token.as_deref())
+}
+
+/// Returns the explicit relay URLs when using a custom relay configuration (Desktop Settings
+/// override, `ATLIFY_RELAYS`, or built-in Atlify cluster with `ATLIFY_RELAY_TOKEN`), or `None`
+/// when falling back to `RelayMode::Default`.
+pub fn configured_relay_urls(custom_raw: Option<&str>) -> Option<Vec<RelayUrl>> {
+    match atlify_relay_mode_with_override(custom_raw) {
+        RelayMode::Custom(map) => Some(map.urls::<Vec<_>>()),
+        _ => None,
+    }
 }
 
 /// Returns a `RelayMode::Custom` using the Atlify relay cluster when `ATLIFY_RELAY_TOKEN`
