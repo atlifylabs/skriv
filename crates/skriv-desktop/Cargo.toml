@@ -6,11 +6,13 @@ license.workspace = true
 
 [features]
 default = ["self-update"]
-self-update = []
+self-update = ["atlify-updater/self-update"]
 
 [dependencies]
 anyhow.workspace = true
 async-channel.workspace = true
+atlify-gpui.workspace = true
+atlify-updater.workspace = true
 chrono.workspace = true
 gpui-kit.workspace = true
 gpui-updater = "=0.5.4"

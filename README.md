@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://kongeskog.github.io/skriv/"><strong>Website &amp; Screenshots</strong></a> ·
-  <a href="https://github.com/kongeskog/skriv/releases/latest"><strong>Download Latest Release</strong></a>
+  <a href="https://atlify.com"><strong>Atlify Labs</strong></a> ·
+  <a href="https://github.com/atlifylabs/skriv/releases/latest"><strong>Download Latest Release</strong></a>
 </p>
 
 <p align="center">
@@ -66,7 +66,7 @@
 
 ## Setup on Mudita Kompakt
 
-1. Install the latest `skriv-*-android-arm64.apk` from [Releases](https://github.com/kongeskog/skriv/releases/latest) (via Mudita Center or `adb install`).
+1. Install the latest `skriv-*-android-arm64.apk` from [Releases](https://github.com/atlifylabs/skriv/releases/latest) (via Mudita Center or `adb install`).
 2. Open **Skriv**, grant SMS/Contacts permissions, and set **Skriv** as your default SMS app.
 3. **Important for reliable background SMS on MuditaOS**: Open **Skriv → Settings → Background delivery → Open DuraSpeed → Open**, and switch **Skriv ON**. Without this, MediaTek DuraSpeed may force-stop background SMS apps after the screen turns off.
 4. *(Optional)* Enable **Settings → Desktop Sync** and scan the QR code shown in **Skriv Desktop**.
@@ -100,4 +100,4 @@ cargo build --release -p skriv-desktop
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Apache-2.0 — see [LICENSE](LICENSE).

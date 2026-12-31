@@ -1,0 +1,15 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    uses: atlifylabs/.github/.github/workflows/rust-ci.yml@v1
+    with:
+      install-linux-gpui-deps: true
+
+  privacy:
+    uses: atlifylabs/.github/.github/workflows/privacy-scan.yml@v1

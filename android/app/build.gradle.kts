@@ -14,11 +14,11 @@ android {
     ndkVersion = "27.1.12297006"
 
     defaultConfig {
-        applicationId = "com.kongeskog.skriv"
+        applicationId = "com.atlify.skriv"
         minSdk = 31
         targetSdk = 31
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 2000
+        versionName = "0.2.0"
         manifestPlaceholders["appLabel"] = "Skriv"
         ndk {
             abiFilters += if (project.hasProperty("emulator")) {

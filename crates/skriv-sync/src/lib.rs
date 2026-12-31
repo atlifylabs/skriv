@@ -9,104 +9,32 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
-use iroh::{RelayConfig, RelayMap, RelayMode, RelayUrl, SecretKey};
+use iroh::{RelayMode, RelayUrl, SecretKey};
 
+pub use atlify_net::{ATLIFY_RELAY_URLS, ATLIFY_STATUS_URL};
 pub use client::{ConnectionState, DesktopCommand, DesktopEvent, SkrivDesktopEngine};
 pub use server::{PairingSession, PhoneBridge, SkrivSyncServer, ServerConfig, SyncStatus};
-
-/// Default Atlify-hosted Iroh relay servers (US West + EU Central).
-/// Override via Desktop Settings (Custom relay) or `ATLIFY_RELAYS` (comma-separated HTTPS URLs).
-pub const ATLIFY_RELAY_URLS: &[&str] = &[
-    "https://relay-us-west.atlify.com",
-    "https://relay-eu-central.atlify.com",
-];
-
-/// Public status page for the hosted Atlify relay cluster.
-pub const ATLIFY_STATUS_URL: &str = "https://status.atlify.com";
 
 /// Parses a comma-separated list of custom relay URLs (`https://...` or `http://...`).
 /// Returns `Ok(Vec::new())` when the input is blank (meaning "use default relays").
 pub fn parse_custom_relay_urls(raw: &str) -> std::result::Result<Vec<RelayUrl>, String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut urls = Vec::new();
-    for part in trimmed.split(',') {
-        let s = part.trim();
-        if s.is_empty() {
-            continue;
-        }
-        if !s.starts_with("https://") && !s.starts_with("http://") {
-            return Err(format!("Relay URL must start with https:// (got '{s}')"));
-        }
-        let parsed = s
-            .parse::<RelayUrl>()
-            .map_err(|_| format!("Invalid relay URL: '{s}'"))?;
-        urls.push(parsed);
-    }
-    if urls.is_empty() {
-        return Err("Enter at least one valid relay URL or leave blank for defaults".to_string());
-    }
-    Ok(urls)
+    atlify_net::parse_custom_relay_urls(raw).map_err(|e| e.to_string())
 }
 
-fn is_atlify_host(url: &RelayUrl) -> bool {
-    url.host_str()
-        .is_some_and(|h| h.eq_ignore_ascii_case("atlify.com") || h.ends_with(".atlify.com"))
-}
-
+#[cfg(test)]
 fn build_atlify_relay_mode(custom_urls: Option<Vec<RelayUrl>>, token: Option<&str>) -> RelayMode {
-    let urls: Vec<RelayUrl> = match (custom_urls, token) {
-        (Some(u), _) if !u.is_empty() => u,
-        (_, Some(_)) => ATLIFY_RELAY_URLS
-            .iter()
-            .map(|u| u.parse::<RelayUrl>().expect("valid built-in Atlify relay URL"))
-            .collect(),
-        _ => return RelayMode::Default,
+    let policy = match custom_urls {
+        Some(u) if !u.is_empty() => atlify_net::RelayPolicy::Custom(u),
+        _ => atlify_net::RelayPolicy::Default,
     };
-
-    let configs = urls.into_iter().map(|url| {
-        let attach_token = is_atlify_host(&url);
-        let cfg = RelayConfig::new(url, None);
-        match (attach_token, token) {
-            (true, Some(t)) => cfg.with_auth_token(t),
-            _ => cfg,
-        }
-    });
-    RelayMode::Custom(RelayMap::from_iter(configs))
-}
-
-fn clean_token(raw: &str) -> Option<String> {
-    let s = raw
-        .trim()
-        .trim_matches('"')
-        .trim_matches('\'')
-        .trim();
-    (!s.is_empty()).then(|| s.to_owned())
+    atlify_net::build_relay_mode(&policy, token)
 }
 
 /// Returns a `RelayMode::Custom` using an explicit user-configured relay list if provided,
 /// otherwise the Atlify relay cluster when `ATLIFY_RELAY_TOKEN` is present (or `ATLIFY_RELAYS`),
 /// falling back cleanly to `RelayMode::Default` for source builds without a token.
 pub fn atlify_relay_mode_with_override(custom_raw: Option<&str>) -> RelayMode {
-    let token = std::env::var("ATLIFY_RELAY_TOKEN")
-        .ok()
-        .and_then(|s| clean_token(&s))
-        .or_else(|| option_env!("ATLIFY_RELAY_TOKEN").and_then(clean_token));
-
-    let ui_urls = custom_raw
-        .and_then(|raw| parse_custom_relay_urls(raw).ok())
-        .filter(|v| !v.is_empty());
-
-    let custom_urls = ui_urls.or_else(|| {
-        std::env::var("ATLIFY_RELAYS")
-            .ok()
-            .and_then(|raw| parse_custom_relay_urls(&raw).ok())
-            .filter(|v| !v.is_empty())
-    });
-
-    build_atlify_relay_mode(custom_urls, token.as_deref())
+    atlify_net::resolve_relay_mode(false, custom_raw, option_env!("ATLIFY_RELAY_TOKEN"))
 }
 
 /// Returns the explicit relay URLs when using a custom relay configuration (Desktop Settings

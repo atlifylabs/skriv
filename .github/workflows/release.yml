@@ -213,7 +213,7 @@ jobs:
           <dict>
             <key>CFBundleName</key><string>Skriv</string>
             <key>CFBundleDisplayName</key><string>Skriv</string>
-            <key>CFBundleIdentifier</key><string>com.kongeskog.skriv</string>
+            <key>CFBundleIdentifier</key><string>com.atlify.skriv</string>
             <key>CFBundleVersion</key><string>{ver}</string>
             <key>CFBundleShortVersionString</key><string>{ver}</string>
             <key>CFBundleExecutable</key><string>Skriv</string>
@@ -339,7 +339,7 @@ jobs:
                 --base-url "https://github.com/${REPO}" \
                 --download-base "https://github.com/${REPO}/releases/download/${TAG}" \
                 --tag "$TAG" \
-                --app-id com.kongeskog.skriv \
+                --app-id com.atlify.skriv \
                 --channel stable \
                 --expires-days 180 \
                 --release-url "https://github.com/${REPO}/releases/tag/${TAG}" \

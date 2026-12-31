@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 anyhow.workspace = true
 async-channel.workspace = true
+atlify-net.workspace = true
 iroh.workspace = true
 log.workspace = true
 skriv-proto.workspace = true
