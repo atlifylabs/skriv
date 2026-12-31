@@ -3090,17 +3090,38 @@ impl SkrivDesktopApp {
             }
         };
 
+        let pill_w = 320.0_f32;
+        let center_ml = if cfg!(target_os = "windows") {
+            // TitleBar has 12px left padding & 102px right caption buttons -> inner center is 45px left of W/2
+            -pill_w / 2.0 + 45.0
+        } else if cfg!(target_os = "macos") {
+            // TitleBar has 80px left traffic-light padding & 0px right -> inner center is 40px right of W/2
+            -pill_w / 2.0 - 40.0
+        } else {
+            -pill_w / 2.0
+        };
+        // Max width on the left wing stops 10px before the centered search pill — zero wasted dead zone
+        let left_pr = if cfg!(target_os = "windows") {
+            pill_w / 2.0 - 45.0 + 22.0
+        } else if cfg!(target_os = "macos") {
+            pill_w / 2.0 + 40.0 + 22.0
+        } else {
+            pill_w / 2.0 + 22.0
+        };
+
         TitleBar::new().h(self.sp(38.)).child(
             div()
+                .relative()
                 .flex()
                 .items_center()
-                .gap_3()
+                .justify_between()
                 .size_full()
                 .px_3()
-                // Left: equal-flex wing so status text changes NEVER shift the centered search pill
+                // Left: brand + live sync status (uses full space all the way up to the search pill)
                 .child(
                     div()
-                        .flex_1()
+                        .max_w(relative(0.5))
+                        .pr(px(left_pr))
                         .min_w_0()
                         .flex()
                         .items_center()
@@ -3159,91 +3180,80 @@ impl SkrivDesktopApp {
                                 ),
                         ),
                 )
-                // Center: fixed-width centered global search pill (pinned at exact window center; 0px shift)
-                // Compensate for TitleBar's asymmetric OS caption buttons (Windows: 102px right vs 12px left;
-                // macOS: 80px left traffic lights vs 0px right) so the pill sits at exact W/2.
+                // Center: absolute-pinned search pill at exact window W/2 (0px shift, zero dead zone)
+                .child(
+                    div()
+                        .id("nav-global-search")
+                        .track_focus(&self.focus_for("nav-global-search", cx))
+                        .absolute()
+                        .left(relative(0.5))
+                        .ml(px(center_ml))
+                        .top((self.sp(38.) - self.sp(25.)) * 0.5)
+                        .w(px(pill_w))
+                        .h(self.sp(25.))
+                        .occlude()
+                        .cursor_pointer()
+                        .px_2p5()
+                        .rounded(px(7.))
+                        .bg(p.bg_surface)
+                        .border_1()
+                        .border_color(p.border_hairline)
+                        .hover(move |s| s.bg(p.bg_surface_hover).border_color(p.border_strong))
+                        .focus_visible(focus_ring(p))
+                        .tooltip(tip("Search conversations, messages & commands (Ctrl+K)"))
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_quick_switcher(window, cx);
+                        }))
+                        .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
+                            if is_activate_key(ev) {
+                                this.open_quick_switcher(window, cx);
+                                cx.stop_propagation();
+                            }
+                        }))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap_2()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .min_w_0()
+                                .child(icons::search(12. * self.ui_scale, p.fg_muted))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .line_height(rems(14. / 16.))
+                                        .text_color(p.fg_muted)
+                                        .truncate()
+                                        .child("Search conversations & messages…"),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .h(self.sp(17.))
+                                .px_1p5()
+                                .rounded(px(4.))
+                                .bg(p.bg_canvas)
+                                .border_1()
+                                .border_color(p.border_hairline)
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .font_family(MONO_FONT_FAMILY)
+                                .text_size(rems(10. / 16.))
+                                .line_height(rems(10. / 16.))
+                                .text_color(p.fg_muted)
+                                .child("Ctrl+K"),
+                        ),
+                )
+                // Right: settings button
                 .child(
                     div()
                         .flex_shrink_0()
-                        .w(px(320.))
-                        .when(cfg!(target_os = "windows"), |el| el.ml(px(90.)))
-                        .when(cfg!(target_os = "macos"), |el| el.mr(px(80.)))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(
-                            div()
-                                .id("nav-global-search")
-                                .track_focus(&self.focus_for("nav-global-search", cx))
-                                .occlude()
-                                .cursor_pointer()
-                                .w_full()
-                                .h(self.sp(25.))
-                                .px_2p5()
-                                .rounded(px(7.))
-                                .bg(p.bg_surface)
-                                .border_1()
-                                .border_color(p.border_hairline)
-                                .hover(move |s| {
-                                    s.bg(p.bg_surface_hover).border_color(p.border_strong)
-                                })
-                                .focus_visible(focus_ring(p))
-                                .tooltip(tip("Search conversations, messages & commands (Ctrl+K)"))
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.open_quick_switcher(window, cx);
-                                }))
-                                .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
-                                    if is_activate_key(ev) {
-                                        this.open_quick_switcher(window, cx);
-                                        cx.stop_propagation();
-                                    }
-                                }))
-                                .flex()
-                                .items_center()
-                                .justify_between()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap_2()
-                                        .min_w_0()
-                                        .child(icons::search(12. * self.ui_scale, p.fg_muted))
-                                        .child(
-                                            div()
-                                                .text_xs()
-                                                .line_height(rems(14. / 16.))
-                                                .text_color(p.fg_muted)
-                                                .truncate()
-                                                .child("Search conversations & messages…"),
-                                        ),
-                                )
-                                .child(
-                                    div()
-                                        .flex_shrink_0()
-                                        .h(self.sp(17.))
-                                        .px_1p5()
-                                        .rounded(px(4.))
-                                        .bg(p.bg_canvas)
-                                        .border_1()
-                                        .border_color(p.border_hairline)
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .font_family(MONO_FONT_FAMILY)
-                                        .text_size(rems(10. / 16.))
-                                        .line_height(rems(10. / 16.))
-                                        .text_color(p.fg_muted)
-                                        .child("Ctrl+K"),
-                                ),
-                        ),
-                )
-                // Right: equal-flex wing mirroring Left so Center stays mathematically centered
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
                         .flex()
                         .items_center()
                         .justify_end()
