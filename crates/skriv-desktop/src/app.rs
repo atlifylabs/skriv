@@ -3748,12 +3748,6 @@ impl SkrivDesktopApp {
                             )
                             .when(t.is_group, |el| {
                                 el.child(icons::users(12., p.fg_muted).flex_shrink_0())
-                            })
-                            .when(t.muted, |el| {
-                                el.child(icons::bell_off(12., p.fg_muted).flex_shrink_0())
-                            })
-                            .when(t.pinned, |el| {
-                                el.child(icons::pin(11., p.fg_muted).flex_shrink_0())
                             }),
                     )
                     .child(
@@ -3761,6 +3755,13 @@ impl SkrivDesktopApp {
                             .flex()
                             .items_center()
                             .gap_1p5()
+                            .flex_shrink_0()
+                            .when(t.pinned, |el| {
+                                el.child(icons::pin(11., p.fg_muted).flex_shrink_0())
+                            })
+                            .when(t.muted, |el| {
+                                el.child(icons::bell_off(12., p.fg_muted).flex_shrink_0())
+                            })
                             .when(t.unread_count == 1, |el| {
                                 el.child(
                                     div().size(px(8.)).rounded_full().bg(if t.muted {
@@ -3772,6 +3773,10 @@ impl SkrivDesktopApp {
                             })
                             .child(
                                 div()
+                                    .w(self.sp(46.))
+                                    .flex()
+                                    .justify_end()
+                                    .flex_shrink_0()
                                     .font_family(MONO_FONT_FAMILY)
                                     .text_xs()
                                     .text_color(p.fg_muted)

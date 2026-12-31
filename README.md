@@ -67,9 +67,24 @@
 ## Setup on Mudita Kompakt
 
 1. Install the latest `skriv-*-android-arm64.apk` from [Releases](https://github.com/kongeskog/skriv/releases/latest) (via Mudita Center or `adb install`).
-2. Open **Skriv** and grant SMS/Contacts permissions and set **Skriv** as your default SMS app.
+2. Open **Skriv**, grant SMS/Contacts permissions, and set **Skriv** as your default SMS app.
 3. **Important for reliable background SMS on MuditaOS**: Open **Skriv → Settings → Background delivery → Open DuraSpeed → Open**, and switch **Skriv ON**. Without this, MediaTek DuraSpeed may force-stop background SMS apps after the screen turns off.
 4. *(Optional)* Enable **Settings → Desktop Sync** and scan the QR code shown in **Skriv Desktop**.
+
+## Installing on macOS (unsigned build)
+
+Skriv is ad-hoc signed rather than Apple Developer notarized, so macOS Gatekeeper warns on first launch after downloading from a browser:
+
+1. Open `skriv-*-macos-arm64.dmg` and drag **Skriv.app** to **Applications**.
+2. Open **Skriv** once (dismiss the warning), then open **System Settings → Privacy & Security** and click **Open Anyway**.
+3. If macOS still shows a "damaged" alert, run once in Terminal:
+   ```bash
+   xattr -cr /Applications/Skriv.app
+   ```
+
+## Atlify Iroh Relays
+
+Official releases connect to the dual-region self-hosted Atlify Iroh relay cluster (`relay-us-west.atlify.com` in Oregon and `relay-eu-central.atlify.com` in Frankfurt; live status at [status.atlify.com](https://status.atlify.com)) for NAT discovery and encrypted QUIC fallback before upgrading to direct P2P. Relays forward only TLS 1.3 encrypted traffic and store zero messages. Enable **Local / Direct only** in Settings to disable relays completely; builds from source without `ATLIFY_RELAY_TOKEN` fall back cleanly to Iroh's public default relays (or custom `ATLIFY_RELAYS`).
 
 ---
 

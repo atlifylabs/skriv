@@ -65,6 +65,7 @@ import com.kongeskog.skriv.ui.UiSettings
 import com.kongeskog.skriv.ui.UiThread
 import com.mudita.mmd.ThemeMMD
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private sealed interface Route {
@@ -368,16 +369,20 @@ class MainActivity : ComponentActivity() {
                         SkrivApp.activeForegroundThreadId = if (activityResumed) activeThreadId else null
                     }
 
+                    val threadMessageCache = remember { LruCache<Long, List<UiMessage>>(24) }
+
                     LaunchedEffect(activeThreadId, refreshTick) {
                         if (activeThreadId != null) {
                             SkrivSyncService.loadDraftIntoFlow(activeThreadId)
-                            val loaded = withContext(Dispatchers.IO) {
-                                val threadUnread = threads.find { it.id == activeThreadId }?.unreadCount ?: 1
-                                if (threadUnread > 0) {
+                            val threadInfo = threads.find { it.id == activeThreadId }
+                            val threadUnread = threadInfo?.unreadCount ?: 1
+                            if (threadUnread > 0) {
+                                launch(Dispatchers.IO) {
                                     repo.markThreadRead(activeThreadId)
                                     SkrivSyncService.notifyThreadRead(activeThreadId, System.currentTimeMillis())
                                 }
-                                val rawMsgs = repo.loadMessages(activeThreadId)
+                            }
+                            fun fold(rawMsgs: List<UiMessage>): List<UiMessage> {
                                 val byId = rawMsgs.associateBy { it.id }
                                 val folded = runCatching {
                                     foldSmsReactions(
@@ -392,7 +397,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                     )
                                 }.getOrNull()
-                                if (folded != null) {
+                                return if (folded != null) {
                                     folded.mapNotNull { fm ->
                                         byId[fm.id]?.copy(
                                             reactions = fm.reactions.map { r ->
@@ -404,8 +409,41 @@ class MainActivity : ComponentActivity() {
                                     rawMsgs
                                 }
                             }
-                            activeMessages = loaded
+
+                            val isGroupHint = threadInfo?.isGroup
+                            val singleRecipient = if (isGroupHint == false) threadInfo.recipients.firstOrNull() else null
+
+                            // Stage 1: instant first paint with newest 60 messages
+                            val initialRaw = withContext(Dispatchers.IO) {
+                                repo.loadMessages(
+                                    threadId = activeThreadId,
+                                    limit = 60,
+                                    isGroupHint = isGroupHint,
+                                    singleRecipientHint = singleRecipient,
+                                )
+                            }
+                            val initialFolded = withContext(Dispatchers.Default) { fold(initialRaw) }
+                            threadMessageCache.put(activeThreadId, initialFolded)
+                            activeMessages = initialFolded
                             activeMessagesThreadId = activeThreadId
+
+                            // Stage 2: expand deeper history asynchronously without blocking UI
+                            if (initialRaw.size >= 55) {
+                                val fullRaw = withContext(Dispatchers.IO) {
+                                    repo.loadMessages(
+                                        threadId = activeThreadId,
+                                        limit = 250,
+                                        isGroupHint = isGroupHint,
+                                        singleRecipientHint = singleRecipient,
+                                    )
+                                }
+                                if (fullRaw.size > initialRaw.size) {
+                                    val fullFolded = withContext(Dispatchers.Default) { fold(fullRaw) }
+                                    threadMessageCache.put(activeThreadId, fullFolded)
+                                    activeMessages = fullFolded
+                                    activeMessagesThreadId = activeThreadId
+                                }
+                            }
                         }
                     }
 
@@ -571,7 +609,7 @@ class MainActivity : ComponentActivity() {
                             val shownMessages = if (activeMessagesThreadId == route.threadId) {
                                 activeMessages
                             } else {
-                                emptyList()
+                                threadMessageCache.get(route.threadId).orEmpty()
                             }
                             val staged = draftAttachments[thread.id].orEmpty()
                             ChatScreen(

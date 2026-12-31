@@ -178,7 +178,16 @@ fun ConversationListScreen(
                                         .background(Color.Black, CircleShape),
                                 )
                             }
-                            TextMMD(thread.timeLabel, style = MaterialTheme.typography.bodySmall)
+                            Box(
+                                Modifier.width(56.dp),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                TextMMD(
+                                    thread.timeLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                         val draftText = drafts[thread.id]?.trim().orEmpty()
                         val draftAtts = draftAttachments[thread.id].orEmpty()

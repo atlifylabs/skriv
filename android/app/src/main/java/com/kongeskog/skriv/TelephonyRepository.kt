@@ -160,13 +160,23 @@ class TelephonyRepository(
         return seen.values.toList()
     }
 
+    @Volatile private var cachedContacts: Map<String, String>? = null
+    @Volatile private var cachedContactsAtMs: Long = 0L
+
     private fun contactLookupMap(): Map<String, String> {
+        val now = System.currentTimeMillis()
+        val existing = cachedContacts
+        if (existing != null && now - cachedContactsAtMs < 30_000L) {
+            return existing
+        }
         val map = HashMap<String, String>()
         for (c in loadContacts()) {
             map[c.phoneNormalized] = c.name
             val tail = PhoneUtils.last10(c.phoneNormalized)
             if (tail.length >= 7) map[tail] = c.name
         }
+        cachedContacts = map
+        cachedContactsAtMs = now
         return map
     }
 
@@ -368,7 +378,12 @@ class TelephonyRepository(
         return updated
     }
 
-    fun loadMessages(threadId: Long, limit: Int = 200): List<UiMessage> {
+    fun loadMessages(
+        threadId: Long,
+        limit: Int = 200,
+        isGroupHint: Boolean? = null,
+        singleRecipientHint: String? = null,
+    ): List<UiMessage> {
         if (!hasSmsPermissions()) return emptyList()
         val contacts = contactLookupMap()
         val msgs = ArrayList<UiMessage>()
@@ -417,7 +432,9 @@ class TelephonyRepository(
             }
         }
 
-        // 2. MMS messages (date column is in seconds!)
+        // 2. MMS messages (date column is in seconds!) — batch parts query to avoid N+1 Binder IPC.
+        data class RawMmsRow(val id: Long, val tsMs: Long, val box: Int, val incoming: Boolean)
+        val rawMms = ArrayList<RawMmsRow>()
         runCatching {
             cr.query(
                 Telephony.Mms.CONTENT_URI,
@@ -431,35 +448,110 @@ class TelephonyRepository(
                     val tsMs = c.getLong(1) * 1000L
                     val box = c.getInt(2)
                     val incoming = box == Telephony.Mms.MESSAGE_BOX_INBOX
-                    val sender = loadMmsSender(mmsId).orEmpty()
-                    val (body, attachments) = loadMmsParts(mmsId)
-                    val status = when {
-                        incoming -> UiMessageStatus.Received
-                        box == Telephony.Mms.MESSAGE_BOX_FAILED -> UiMessageStatus.Failed
-                        box == Telephony.Mms.MESSAGE_BOX_OUTBOX -> UiMessageStatus.Sending
-                        else -> UiMessageStatus.Sent
-                    }
-                    msgs.add(
-                        UiMessage(
-                            id = "mms:$mmsId",
-                            threadId = threadId,
-                            sender = sender,
-                            senderName = if (incoming && sender.isNotBlank()) resolveDisplayName(sender, contacts) else null,
-                            body = body,
-                            timeLabel = PhoneUtils.formatClock(tsMs),
-                            dateLabel = PhoneUtils.formatDateHeader(tsMs),
-                            timestampMs = tsMs,
-                            incoming = incoming,
-                            isMms = true,
-                            status = status,
-                            attachments = attachments,
-                        ),
-                    )
+                    rawMms.add(RawMmsRow(mmsId, tsMs, box, incoming))
                 }
             }
         }
 
-        return msgs.sortedBy { it.timestampMs }
+        if (rawMms.isNotEmpty()) {
+            val partsByMid = loadMmsPartsBulk(rawMms.map { it.id })
+            val known1to1 = isGroupHint == false && !singleRecipientHint.isNullOrBlank()
+            val known1to1Name = if (known1to1) resolveDisplayName(singleRecipientHint!!, contacts) else null
+            for (row in rawMms) {
+                val (sender, senderName) = when {
+                    !row.incoming -> "" to null
+                    known1to1 -> singleRecipientHint!! to known1to1Name
+                    else -> {
+                        val s = loadMmsSender(row.id).orEmpty()
+                        s to if (s.isNotBlank()) resolveDisplayName(s, contacts) else null
+                    }
+                }
+                val (body, attachments) = partsByMid[row.id] ?: ("" to emptyList())
+                val status = when {
+                    row.incoming -> UiMessageStatus.Received
+                    row.box == Telephony.Mms.MESSAGE_BOX_FAILED -> UiMessageStatus.Failed
+                    row.box == Telephony.Mms.MESSAGE_BOX_OUTBOX -> UiMessageStatus.Sending
+                    else -> UiMessageStatus.Sent
+                }
+                msgs.add(
+                    UiMessage(
+                        id = "mms:${row.id}",
+                        threadId = threadId,
+                        sender = sender,
+                        senderName = senderName,
+                        body = body,
+                        timeLabel = PhoneUtils.formatClock(row.tsMs),
+                        dateLabel = PhoneUtils.formatDateHeader(row.tsMs),
+                        timestampMs = row.tsMs,
+                        incoming = row.incoming,
+                        isMms = true,
+                        status = status,
+                        attachments = attachments,
+                    ),
+                )
+            }
+        }
+
+        msgs.sortBy { it.timestampMs }
+        return if (msgs.size > limit) msgs.subList(msgs.size - limit, msgs.size) else msgs
+    }
+
+    private fun loadMmsPartsBulk(mmsIds: List<Long>): Map<Long, Pair<String, List<UiAttachment>>> {
+        if (mmsIds.isEmpty()) return emptyMap()
+        val texts = HashMap<Long, StringBuilder>(mmsIds.size)
+        val atts = HashMap<Long, MutableList<UiAttachment>>()
+        for (chunk in mmsIds.chunked(100)) {
+            val inList = chunk.joinToString(",")
+            runCatching {
+                cr.query(
+                    Uri.parse("content://mms/part"),
+                    arrayOf("_id", "mid", "ct", "name", "text", "_data"),
+                    "mid IN ($inList)",
+                    null,
+                    "_id ASC",
+                )?.use { c ->
+                    while (c.moveToNext()) {
+                        val partId = c.getLong(0)
+                        val mid = c.getLong(1)
+                        val ct = c.getString(2).orEmpty()
+                        val name = c.getString(3)
+                        val text = c.getString(4)
+                        val dataPath = c.getString(5)
+                        if (ct.equals("text/plain", ignoreCase = true)) {
+                            val content = if (dataPath != null) {
+                                readMmsPartBytes(partId.toString())?.toString(Charsets.UTF_8).orEmpty()
+                            } else {
+                                text.orEmpty()
+                            }
+                            if (content.isNotBlank()) {
+                                val sb = texts.getOrPut(mid) { StringBuilder() }
+                                if (sb.isNotEmpty()) sb.append('\n')
+                                sb.append(content)
+                            }
+                        } else if (!ct.equals("application/smil", ignoreCase = true)) {
+                            val size = if (dataPath != null) {
+                                runCatching { File(dataPath).length().coerceAtLeast(0L) }.getOrDefault(0L)
+                            } else {
+                                0L
+                            }
+                            atts.getOrPut(mid) { ArrayList(2) }.add(
+                                UiAttachment(
+                                    partId = partId.toString(),
+                                    mimeType = ct,
+                                    filename = name,
+                                    sizeBytes = size,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val out = HashMap<Long, Pair<String, List<UiAttachment>>>(mmsIds.size)
+        for (id in mmsIds) {
+            out[id] = (texts[id]?.toString() ?: "") to (atts[id] ?: emptyList())
+        }
+        return out
     }
 
     private fun loadMmsSender(mmsId: Long): String? {

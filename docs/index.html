@@ -319,6 +319,135 @@
       word-break: break-all;
     }
 
+    /* How Sync Works — Iroh / Atlify Relay Visualization */
+    .sync-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .sync-stage {
+      position: relative;
+      background-color: #0b0d12;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      background-size: 20px 20px;
+      padding: 20px 16px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sync-stage svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 310px;
+    }
+    .sync-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--surface);
+    }
+    .phase-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .phase-btn {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: none;
+      color: var(--fg-muted);
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+    .phase-btn:hover { color: var(--fg); border-color: var(--border-strong); }
+    .phase-btn.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    .phase-caption {
+      font-size: 13px;
+      color: var(--fg-muted);
+      padding: 0 16px 14px;
+      background: var(--surface);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    .status-pill:hover { color: var(--fg); }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      display: inline-block;
+    }
+
+    /* macOS install guide box */
+    .install-note {
+      margin-top: 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      padding: 18px 20px;
+    }
+    .install-note h3 {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .install-note p, .install-note li {
+      font-size: 14px;
+      color: var(--fg-muted);
+    }
+    .install-note ol {
+      margin: 10px 0 12px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .install-note strong { color: var(--fg); font-weight: 600; }
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 7px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--fg);
+      overflow-x: auto;
+    }
+    .copy-btn {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--fg-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .copy-btn:hover { color: var(--fg); border-color: var(--fg); }
+
     footer {
       border-top: 1px solid var(--border);
       padding: 28px 0;
@@ -348,6 +477,7 @@
         <span>Skriv</span>
       </a>
       <nav class="nav-links">
+        <a class="hide-sm" href="#sync">How sync works</a>
         <a class="hide-sm" href="#screenshots">Screenshots</a>
         <a href="#download">Download</a>
         <a href="https://github.com/kongeskog/skriv">GitHub</a>
@@ -403,6 +533,144 @@
           <div class="detail-item">
             <h3>No accounts, no cloud storage</h3>
             <p>No sign-in, no telemetry, and no server storing your messages. Sync between your phone and desktop is end-to-end encrypted via Iroh, with a toggle to disable relays for direct connections only. Standard SMS/MMS still goes through your carrier.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sync">
+      <div class="container">
+        <h2>How sync works &amp; Atlify relays</h2>
+
+        <div class="sync-card">
+          <div class="sync-stage">
+            <svg id="irohViz" viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animated diagram of Iroh peer-to-peer connection upgrading from Atlify relay to direct QUIC">
+              <defs>
+                <filter id="glowBlue" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="3.5" result="b" />
+                  <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+                <filter id="glowGreen" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="3.5" result="b" />
+                  <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+                <filter id="glowAmber" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="3" result="b" />
+                  <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+              </defs>
+
+              <!-- Subtle top label -->
+              <text x="20" y="24" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" letter-spacing="0.06em">IROH 1.7 · END-TO-END ENCRYPTED QUIC (TLS 1.3)</text>
+              <g id="vizBadge" transform="translate(690, 8)">
+                <rect width="170" height="24" rx="12" fill="#131722" stroke="#253047" stroke-width="1" />
+                <circle id="vizBadgeDot" cx="14" cy="12" r="3.5" fill="#60a5fa" />
+                <text id="vizBadgeText" x="26" y="16" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">RELAYED · TLS 1.3</text>
+              </g>
+
+              <!-- Dual-region Atlify Relay mesh link -->
+              <line id="relayMeshLine" x1="365" y1="68" x2="515" y2="68" stroke="#334155" stroke-width="1.2" stroke-dasharray="4 4" />
+
+              <!-- Relay path: Kompakt -> US West Relay -> Desktop -->
+              <path id="pathRelayLeft" d="M 162 184 C 195 102, 265 70, 326 68" fill="none" stroke="#3b82f6" stroke-width="2" stroke-opacity="0.7" />
+              <path id="pathRelayRight" d="M 404 68 C 495 70, 645 96, 718 184" fill="none" stroke="#3b82f6" stroke-width="2" stroke-opacity="0.7" />
+              <!-- Secondary EU Central relay standby curves -->
+              <path id="pathRelayEuL" d="M 168 188 C 260 112, 420 96, 518 76" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="3 4" stroke-opacity="0.55" />
+              <path id="pathRelayEuR" d="M 594 76 C 652 94, 696 132, 720 184" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="3 4" stroke-opacity="0.55" />
+
+              <!-- Direct P2P path: Kompakt <-> Desktop -->
+              <path id="pathDirect" d="M 184 212 L 696 212" fill="none" stroke="#22c55e" stroke-width="2.4" stroke-opacity="0.16" />
+              <!-- NAT hole-punch probe arcs -->
+              <path id="pathPunchL" d="M 184 212 L 432 212" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 5" stroke-opacity="0" />
+              <path id="pathPunchR" d="M 696 212 L 448 212" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 5" stroke-opacity="0" />
+
+              <!-- NAT firewall brackets -->
+              <g id="natWalls" stroke="#334155" stroke-width="1.5" fill="none">
+                <path d="M 244 176 L 244 248" stroke-dasharray="4 4" />
+                <text x="244" y="264" text-anchor="middle" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">NAT</text>
+                <path d="M 636 176 L 636 248" stroke-dasharray="4 4" />
+                <text x="636" y="264" text-anchor="middle" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">NAT</text>
+              </g>
+
+              <!-- Direct path label -->
+              <g id="directLabel" opacity="0.25">
+                <rect x="372" y="198" width="136" height="26" rx="13" fill="#0b0d12" stroke="#1e293b" stroke-width="1" />
+                <text id="directLabelText" x="440" y="215" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">DIRECT P2P · 4 ms</text>
+              </g>
+
+              <!-- Atlify Relay Node 1: US West -->
+              <g id="nodeUsWest" transform="translate(274, 42)">
+                <rect width="142" height="52" rx="10" fill="#111520" stroke="#3b82f6" stroke-width="1.5" />
+                <circle cx="16" cy="20" r="3.5" fill="#60a5fa" />
+                <text x="26" y="23" fill="#f1f5f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">relay-us-west</text>
+                <text x="26" y="39" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Oregon · atlify.com</text>
+              </g>
+
+              <!-- Atlify Relay Node 2: EU Central -->
+              <g id="nodeEuCentral" transform="translate(494, 42)">
+                <rect width="152" height="52" rx="10" fill="#111520" stroke="#334155" stroke-width="1.2" />
+                <circle cx="16" cy="20" r="3.5" fill="#64748b" />
+                <text x="26" y="23" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">relay-eu-central</text>
+                <text x="26" y="39" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Frankfurt · atlify.com</text>
+              </g>
+
+              <!-- Left Device: Mudita Kompakt -->
+              <g transform="translate(40, 166)">
+                <rect width="144" height="92" rx="12" fill="#111520" stroke="#334155" stroke-width="1.5" />
+                <!-- Mini Kompakt silhouette -->
+                <rect x="16" y="20" width="28" height="46" rx="5" fill="#090a0d" stroke="#64748b" stroke-width="1.3" />
+                <rect x="19" y="26" width="22" height="31" rx="1" fill="#e2e8f0" />
+                <circle cx="30" cy="61.5" r="1.4" fill="#94a3b8" />
+                <text x="54" y="36" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="600">Kompakt</text>
+                <text x="54" y="52" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Skriv SMS</text>
+                <text x="54" y="68" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Ed25519 ID</text>
+              </g>
+
+              <!-- Right Device: Skriv Desktop -->
+              <g transform="translate(696, 166)">
+                <rect width="144" height="92" rx="12" fill="#111520" stroke="#334155" stroke-width="1.5" />
+                <!-- Mini Desktop silhouette -->
+                <rect x="14" y="22" width="34" height="25" rx="3" fill="#090a0d" stroke="#64748b" stroke-width="1.3" />
+                <line x1="23" y1="53" x2="39" y2="53" stroke="#64748b" stroke-width="1.5" stroke-linecap="round" />
+                <line x1="31" y1="47" x2="31" y2="53" stroke="#64748b" stroke-width="1.5" />
+                <text x="56" y="36" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="600">Desktop</text>
+                <text x="56" y="52" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Win/Mac/Lin</text>
+                <text x="56" y="68" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Ed25519 ID</text>
+              </g>
+
+              <!-- Animated packet layer -->
+              <g id="packetLayer"></g>
+            </svg>
+          </div>
+
+          <div class="sync-bar">
+            <div class="phase-pills">
+              <button class="phase-btn active" data-phase="0" type="button">1. Relay handshake</button>
+              <button class="phase-btn" data-phase="1" type="button">2. Hole-punch</button>
+              <button class="phase-btn" data-phase="2" type="button">3. Direct P2P</button>
+              <button class="phase-btn" data-phase="3" type="button">4. Local / Direct only</button>
+            </div>
+            <a class="status-pill" href="https://status.atlify.com" target="_blank" rel="noopener">
+              <span class="status-dot"></span> status.atlify.com ↗
+            </a>
+          </div>
+          <div class="phase-caption" id="phaseCaption">
+            When your phone and computer are on different networks, they first connect via the closest Atlify relay using end-to-end encrypted QUIC while exchanging external addresses.
+          </div>
+        </div>
+
+        <div class="details-list">
+          <div class="detail-item">
+            <h3>Automatic upgrade to direct P2P</h3>
+            <p>Skriv uses <a href="https://www.iroh.computer/" style="text-decoration: underline; text-underline-offset: 3px;">Iroh</a> to start talking immediately through a relay, then hole-punches straight through both NAT firewalls. Once the direct UDP path opens, traffic switches over seamlessly — usually under 5 ms on Wi-Fi.</p>
+          </div>
+          <div class="detail-item">
+            <h3>Self-hosted Atlify relay cluster</h3>
+            <p>Official builds connect to two dedicated Iroh relays in Oregon (<code>relay-us-west.atlify.com</code>) and Frankfurt (<code>relay-eu-central.atlify.com</code>) for discovery and fallback. Relays forward only TLS 1.3 encrypted packets, cannot read messages, and store nothing. Live uptime is published at <a href="https://status.atlify.com" style="text-decoration: underline; text-underline-offset: 3px;">status.atlify.com</a>.</p>
+          </div>
+          <div class="detail-item">
+            <h3>Local-only mode &amp; open builds</h3>
+            <p>Turn on <strong>Local / Direct only</strong> in Settings to disable relays completely so sync only runs over direct connections. Self-compiled builds without a token fall back to Iroh's public default relays, or you can point <code>ATLIFY_RELAYS</code> at your own server.</p>
           </div>
         </div>
       </div>
@@ -499,8 +767,21 @@
         <div class="checksum">
           APK SHA-256: eebb4616114ab436ae87a5602a6f648e2250b838763099a9aba571204e8ca3ad
         </div>
-        <div class="checksum">
-          macOS note (unsigned build): on first launch, allow Skriv in System Settings → Privacy &amp; Security → Open Anyway
+
+        <div class="install-note">
+          <h3>Installing on macOS (unsigned build)</h3>
+          <p>
+            Skriv is currently ad-hoc signed rather than notarized with a paid Apple Developer certificate, so macOS Gatekeeper will warn on the first launch after downloading from a browser.
+          </p>
+          <ol>
+            <li>Open <code>skriv-0.1.0-macos-arm64.dmg</code> and drag <strong>Skriv.app</strong> into <strong>Applications</strong>.</li>
+            <li>Double-click <strong>Skriv</strong> once (dismiss the warning dialog), then open <strong>System Settings → Privacy &amp; Security</strong>, scroll down, and click <strong>Open Anyway</strong>.</li>
+          </ol>
+          <p>If macOS still shows a "damaged" alert instead of <em>Open Anyway</em>, clear the browser quarantine flag once in Terminal:</p>
+          <div class="cmd-row">
+            <code id="macCmd">xattr -cr /Applications/Skriv.app</code>
+            <button class="copy-btn" id="copyMacCmd" type="button">Copy</button>
+          </div>
         </div>
       </div>
     </section>
@@ -531,6 +812,197 @@
         document.getElementById('tab-kompakt').classList.toggle('hidden', target !== 'kompakt');
       });
     });
+
+    // Copy button for macOS Terminal command
+    const copyBtn = document.getElementById('copyMacCmd');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard?.writeText('xattr -cr /Applications/Skriv.app');
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1600);
+      });
+    }
+
+    // Animated Iroh + Atlify relay topology visualization
+    (() => {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const layer = document.getElementById('packetLayer');
+      if (!layer) return;
+
+      const pathRelayL = document.getElementById('pathRelayLeft');
+      const pathRelayR = document.getElementById('pathRelayRight');
+      const pathRelayEuL = document.getElementById('pathRelayEuL');
+      const pathRelayEuR = document.getElementById('pathRelayEuR');
+      const relayMesh = document.getElementById('relayMeshLine');
+      const pathDirect = document.getElementById('pathDirect');
+      const pathPunchL = document.getElementById('pathPunchL');
+      const pathPunchR = document.getElementById('pathPunchR');
+      const nodeUs = document.getElementById('nodeUsWest');
+      const nodeEu = document.getElementById('nodeEuCentral');
+      const directLabel = document.getElementById('directLabel');
+      const directLabelText = document.getElementById('directLabelText');
+      const badgeDot = document.getElementById('vizBadgeDot');
+      const badgeText = document.getElementById('vizBadgeText');
+      const captionEl = document.getElementById('phaseCaption');
+      const phaseBtns = Array.from(document.querySelectorAll('.phase-btn'));
+
+      const PHASES = [
+        {
+          badge: 'RELAYED · TLS 1.3',
+          dot: '#60a5fa',
+          caption: 'When your phone and computer are on different networks, they connect immediately through the closest Atlify relay over end-to-end encrypted QUIC while discovering each other’s public addresses.',
+          duration: 4200,
+        },
+        {
+          badge: 'HOLE-PUNCHING',
+          dot: '#f59e0b',
+          caption: 'Both devices fire coordinated UDP probes across their NAT firewalls while encrypted traffic keeps flowing through the relay with zero interruption.',
+          duration: 3400,
+        },
+        {
+          badge: 'DIRECT P2P · 4 ms',
+          dot: '#22c55e',
+          caption: 'A direct encrypted QUIC tunnel locks in between your Kompakt and desktop. The Atlify relay drops to standby — messages and photos stream straight device-to-device.',
+          duration: 4800,
+        },
+        {
+          badge: 'LOCAL / DIRECT ONLY',
+          dot: '#22c55e',
+          caption: 'With Local / Direct only enabled in Settings, Iroh relays are disabled completely. Devices sync strictly over direct connections such as your home Wi-Fi.',
+          duration: 4200,
+        },
+      ];
+
+      let phase = 0;
+      let autoCycle = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let phaseStartedAt = performance.now();
+
+      function applyPhaseStyles(p) {
+        phaseBtns.forEach((b, i) => b.classList.toggle('active', i === p));
+        badgeDot.setAttribute('fill', PHASES[p].dot);
+        badgeText.textContent = PHASES[p].badge;
+        captionEl.textContent = PHASES[p].caption;
+
+        const relayActive = p === 0 || p === 1;
+        const relayDisabled = p === 3;
+        const punching = p === 1;
+        const directActive = p === 2 || p === 3;
+
+        pathRelayL.setAttribute('stroke-opacity', relayActive ? '0.85' : (relayDisabled ? '0.08' : '0.18'));
+        pathRelayR.setAttribute('stroke-opacity', relayActive ? '0.85' : (relayDisabled ? '0.08' : '0.18'));
+        pathRelayL.setAttribute('stroke-dasharray', relayDisabled ? '4 6' : 'none');
+        pathRelayR.setAttribute('stroke-dasharray', relayDisabled ? '4 6' : 'none');
+        pathRelayEuL.setAttribute('stroke-opacity', relayDisabled ? '0.08' : '0.45');
+        pathRelayEuR.setAttribute('stroke-opacity', relayDisabled ? '0.08' : '0.45');
+        relayMesh.setAttribute('stroke-opacity', relayDisabled ? '0.15' : '0.7');
+
+        nodeUs.setAttribute('opacity', relayDisabled ? '0.28' : (relayActive ? '1' : '0.58'));
+        nodeEu.setAttribute('opacity', relayDisabled ? '0.28' : '0.68');
+        nodeUs.querySelector('rect').setAttribute('stroke', relayActive ? '#3b82f6' : '#334155');
+        nodeUs.querySelector('circle').setAttribute('fill', relayActive ? '#60a5fa' : '#475569');
+
+        pathPunchL.setAttribute('stroke-opacity', punching ? '0.9' : '0');
+        pathPunchR.setAttribute('stroke-opacity', punching ? '0.9' : '0');
+
+        pathDirect.setAttribute('stroke-opacity', directActive ? '0.92' : '0.12');
+        directLabel.setAttribute('opacity', directActive ? '1' : '0.28');
+        directLabelText.textContent = p === 3 ? 'LOCAL LAN · DIRECT' : 'DIRECT P2P · 4 ms';
+        directLabelText.setAttribute('fill', directActive ? '#86efac' : '#64748b');
+        directLabel.querySelector('rect').setAttribute('stroke', directActive ? '#166534' : '#1e293b');
+      }
+
+      phaseBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          autoCycle = false;
+          phase = Number(btn.dataset.phase);
+          phaseStartedAt = performance.now();
+          applyPhaseStyles(phase);
+        });
+      });
+
+      // Create reusable glowing packet circles
+      const packets = Array.from({ length: 6 }, () => {
+        const c = document.createElementNS(svgNS, 'circle');
+        c.setAttribute('r', '4');
+        c.setAttribute('opacity', '0');
+        layer.appendChild(c);
+        return c;
+      });
+
+      const lenRL = pathRelayL.getTotalLength();
+      const lenRR = pathRelayR.getTotalLength();
+      const lenDir = pathDirect.getTotalLength();
+      const lenPL = pathPunchL.getTotalLength();
+      const lenPR = pathPunchR.getTotalLength();
+
+      function placeOnRelay(el, t, reverse) {
+        const u = reverse ? (1 - t) : t;
+        const pt = u < 0.5
+          ? pathRelayL.getPointAtLength((u * 2) * lenRL)
+          : pathRelayR.getPointAtLength(((u - 0.5) * 2) * lenRR);
+        el.setAttribute('cx', pt.x.toFixed(1));
+        el.setAttribute('cy', pt.y.toFixed(1));
+        el.setAttribute('fill', '#60a5fa');
+        el.setAttribute('filter', 'url(#glowBlue)');
+        el.setAttribute('opacity', '1');
+      }
+
+      function placeOnDirect(el, t, reverse) {
+        const u = reverse ? (1 - t) : t;
+        const pt = pathDirect.getPointAtLength(u * lenDir);
+        el.setAttribute('cx', pt.x.toFixed(1));
+        el.setAttribute('cy', pt.y.toFixed(1));
+        el.setAttribute('fill', '#4ade80');
+        el.setAttribute('filter', 'url(#glowGreen)');
+        el.setAttribute('opacity', '1');
+      }
+
+      applyPhaseStyles(0);
+
+      function tick(now) {
+        if (autoCycle && now - phaseStartedAt > PHASES[phase].duration) {
+          // Auto-cycle through phases 0 -> 1 -> 2 -> 0 (Local-only is selectable on click)
+          phase = (phase + 1) % 3;
+          phaseStartedAt = now;
+          applyPhaseStyles(phase);
+        }
+
+        const sec = now / 1000;
+        packets.forEach(p => p.setAttribute('opacity', '0'));
+
+        if (phase === 0) {
+          // Bidirectional encrypted packets over Atlify relay
+          placeOnRelay(packets[0], (sec * 0.42) % 1, false);
+          placeOnRelay(packets[1], ((sec * 0.42) + 0.5) % 1, false);
+          placeOnRelay(packets[2], ((sec * 0.42) + 0.25) % 1, true);
+        } else if (phase === 1) {
+          // Relay continues + simultaneous NAT hole-punch probes
+          placeOnRelay(packets[0], (sec * 0.40) % 1, false);
+          placeOnRelay(packets[1], ((sec * 0.40) + 0.5) % 1, true);
+          const ptL = pathPunchL.getPointAtLength(((sec * 0.95) % 1) * lenPL);
+          packets[2].setAttribute('cx', ptL.x.toFixed(1));
+          packets[2].setAttribute('cy', ptL.y.toFixed(1));
+          packets[2].setAttribute('fill', '#fbbf24');
+          packets[2].setAttribute('filter', 'url(#glowAmber)');
+          packets[2].setAttribute('opacity', '1');
+          const ptR = pathPunchR.getPointAtLength(((sec * 0.95) % 1) * lenPR);
+          packets[3].setAttribute('cx', ptR.x.toFixed(1));
+          packets[3].setAttribute('cy', ptR.y.toFixed(1));
+          packets[3].setAttribute('fill', '#fbbf24');
+          packets[3].setAttribute('filter', 'url(#glowAmber)');
+          packets[3].setAttribute('opacity', '1');
+        } else {
+          // Direct P2P or Local-only streaming straight between Kompakt and Desktop
+          placeOnDirect(packets[0], (sec * 0.65) % 1, false);
+          placeOnDirect(packets[1], ((sec * 0.65) + 0.5) % 1, false);
+          placeOnDirect(packets[2], ((sec * 0.65) + 0.25) % 1, true);
+          placeOnDirect(packets[3], ((sec * 0.65) + 0.75) % 1, true);
+        }
+
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
   </script>
 </body>
 </html>
