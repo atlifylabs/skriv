@@ -9406,12 +9406,12 @@ impl SkrivDesktopApp {
                                                                 })
                                                                 .focus_visible(focus_ring(p))
                                                                 .tooltip(tip(
-                                                                    "GitHub (kongeskog/skriv)",
+                                                                    "GitHub (atlifylabs/skriv)",
                                                                 ))
                                                                 .on_click(cx.listener(
                                                                     |_, ev: &ClickEvent, _, cx| {
                                                                         if ev.standard_click() {
-                                                                            cx.open_url("https://github.com/kongeskog/skriv");
+                                                                            cx.open_url("https://github.com/atlifylabs/skriv");
                                                                         }
                                                                     },
                                                                 ))
@@ -9421,7 +9421,7 @@ impl SkrivDesktopApp {
                                                                      _,
                                                                      cx| {
                                                                         if is_activate_key(ev) {
-                                                                            cx.open_url("https://github.com/kongeskog/skriv");
+                                                                            cx.open_url("https://github.com/atlifylabs/skriv");
                                                                             cx.stop_propagation();
                                                                         }
                                                                     },
@@ -9463,7 +9463,7 @@ impl SkrivDesktopApp {
                                                                     |_, ev: &ClickEvent, _, cx| {
                                                                         if ev.standard_click() {
                                                                             cx.open_url(concat!(
-                                                                                "https://github.com/kongeskog/skriv/releases/tag/v",
+                                                                                "https://github.com/atlifylabs/skriv/releases/tag/v",
                                                                                 env!("CARGO_PKG_VERSION")
                                                                             ));
                                                                         }
@@ -9476,7 +9476,7 @@ impl SkrivDesktopApp {
                                                                      cx| {
                                                                         if is_activate_key(ev) {
                                                                             cx.open_url(concat!(
-                                                                                "https://github.com/kongeskog/skriv/releases/tag/v",
+                                                                                "https://github.com/atlifylabs/skriv/releases/tag/v",
                                                                                 env!("CARGO_PKG_VERSION")
                                                                             ));
                                                                             cx.stop_propagation();

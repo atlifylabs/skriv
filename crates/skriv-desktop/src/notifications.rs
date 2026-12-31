@@ -15,7 +15,7 @@ mod imp {
     use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
     use windows_core::{HSTRING, IInspectable, w};
 
-    const APP_USER_MODEL_ID: &str = "com.kongeskog.skriv";
+    const APP_USER_MODEL_ID: &str = "com.atlify.skriv";
     const TOAST_GROUP: &str = "messages";
     const ICON_PNG_BYTES: &[u8] = include_bytes!("../assets/skriv.png");
 
@@ -43,7 +43,7 @@ mod imp {
             let _ = key.set_string("IconBackgroundColor", "0");
         }
 
-        let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(w!("com.kongeskog.skriv")) };
+        let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(w!("com.atlify.skriv")) };
     }
 
     pub fn show_message(
