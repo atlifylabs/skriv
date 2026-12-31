@@ -798,27 +798,26 @@ impl SkrivDesktopEngine {
         else {
             return self.inner.store.get_draft_text(thread_id);
         };
-        if let Some(conn) = self.current_conn().await {
-            if let Ok(ServerResponse::DraftMerged { snapshot, .. }) =
+        if let Some(conn) = self.current_conn().await
+            && let Ok(ServerResponse::DraftMerged { snapshot, .. }) =
                 send_rpc(&conn, &ClientRequest::SyncDraft { thread_id, update }).await
-            {
-                let (_, merged, attachments, changed) =
-                    self.inner
-                        .store
-                        .merge_remote_draft(thread_id, &snapshot, now_ms())?;
-                if changed {
-                    let _ = self
-                        .inner
-                        .events
-                        .send(DesktopEvent::DraftUpdated {
-                            thread_id,
-                            text: merged.clone(),
-                            attachments,
-                        })
-                        .await;
-                }
-                return Ok(merged);
+        {
+            let (_, merged, attachments, changed) =
+                self.inner
+                    .store
+                    .merge_remote_draft(thread_id, &snapshot, now_ms())?;
+            if changed {
+                let _ = self
+                    .inner
+                    .events
+                    .send(DesktopEvent::DraftUpdated {
+                        thread_id,
+                        text: merged.clone(),
+                        attachments,
+                    })
+                    .await;
             }
+            return Ok(merged);
         }
         Ok(local_text)
     }
@@ -967,25 +966,24 @@ impl SkrivDesktopEngine {
                 attachments: all_atts,
             })
             .await;
-        if let Some(conn) = self.current_conn().await {
-            if let Ok(ServerResponse::DraftMerged { snapshot, .. }) =
+        if let Some(conn) = self.current_conn().await
+            && let Ok(ServerResponse::DraftMerged { snapshot, .. }) =
                 send_rpc(&conn, &ClientRequest::SyncDraft { thread_id, update }).await
-            {
-                let (_, merged_text, merged_atts, changed) =
-                    self.inner
-                        .store
-                        .merge_remote_draft(thread_id, &snapshot, now_ms())?;
-                if changed {
-                    let _ = self
-                        .inner
-                        .events
-                        .send(DesktopEvent::DraftUpdated {
-                            thread_id,
-                            text: merged_text,
-                            attachments: merged_atts,
-                        })
-                        .await;
-                }
+        {
+            let (_, merged_text, merged_atts, changed) =
+                self.inner
+                    .store
+                    .merge_remote_draft(thread_id, &snapshot, now_ms())?;
+            if changed {
+                let _ = self
+                    .inner
+                    .events
+                    .send(DesktopEvent::DraftUpdated {
+                        thread_id,
+                        text: merged_text,
+                        attachments: merged_atts,
+                    })
+                    .await;
             }
         }
         Ok(())
@@ -1373,7 +1371,7 @@ async fn run_push_stream(inner: &ClientInner, conn: &Connection, phone_name: &st
                 items, latest_seq, ..
             } => {
                 for item in items {
-                    apply_and_notify(&inner, &item.event).await?;
+                    apply_and_notify(inner, &item.event).await?;
                 }
                 inner
                     .store
@@ -1386,7 +1384,7 @@ async fn run_push_stream(inner: &ClientInner, conn: &Connection, phone_name: &st
                     skriv_proto::SyncEvent::DraftCrdtUpdate { .. }
                         | skriv_proto::SyncEvent::DraftsSnapshot(_)
                 );
-                apply_and_notify(&inner, &item.event).await?;
+                apply_and_notify(inner, &item.event).await?;
                 inner.store.set_meta(META_LAST_SEQ, &item.seq.to_string())?;
                 if let skriv_proto::SyncEvent::PhoneStatus(ref st) = item.event {
                     let _ = inner
@@ -1513,23 +1511,20 @@ async fn sync_local_drafts(inner: &ClientInner, conn: &Connection) {
             },
         )
         .await
-        {
-            if let Ok((_, text, attachments, changed)) =
+            && let Ok((_, text, attachments, changed)) =
                 inner
                     .store
                     .merge_remote_draft(thread_id, &snapshot, now_ms())
-            {
-                if changed {
-                    let _ = inner
-                        .events
-                        .send(DesktopEvent::DraftUpdated {
-                            thread_id,
-                            text,
-                            attachments,
-                        })
-                        .await;
-                }
-            }
+            && changed
+        {
+            let _ = inner
+                .events
+                .send(DesktopEvent::DraftUpdated {
+                    thread_id,
+                    text,
+                    attachments,
+                })
+                .await;
         }
     }
 }
@@ -1636,14 +1631,13 @@ fn prune_stale_cached_addr(
     let active_relays = crate::configured_relay_urls(custom_relay);
 
     let mut needs_prune = ip_count > 2;
-    if let Some(ref relays) = active_relays {
-        if addr
+    if let Some(ref relays) = active_relays
+        && addr
             .addrs
             .iter()
             .any(|a| matches!(a, TransportAddr::Relay(r) if !relays.contains(r)))
-        {
-            needs_prune = true;
-        }
+    {
+        needs_prune = true;
     }
     if !needs_prune {
         return addr;
@@ -1684,10 +1678,10 @@ fn prune_stale_cached_addr(
     if let Some(ip) = kept_lan_ip {
         addr.addrs.insert(ip);
     }
-    if addr.addrs.len() != orig_len {
-        if let Ok(updated) = serde_json::to_string(&addr) {
-            let _ = store.set_meta(META_PAIRED_ADDR, &updated);
-        }
+    if addr.addrs.len() != orig_len
+        && let Ok(updated) = serde_json::to_string(&addr)
+    {
+        let _ = store.set_meta(META_PAIRED_ADDR, &updated);
     }
     addr
 }
@@ -1736,10 +1730,10 @@ fn remember_active_path(store: &SkrivStore, conn: &Connection, custom_relay: Opt
         });
     }
 
-    if addr.addrs != before {
-        if let Ok(updated) = serde_json::to_string(&addr) {
-            let _ = store.set_meta(META_PAIRED_ADDR, &updated);
-        }
+    if addr.addrs != before
+        && let Ok(updated) = serde_json::to_string(&addr)
+    {
+        let _ = store.set_meta(META_PAIRED_ADDR, &updated);
     }
 }
 

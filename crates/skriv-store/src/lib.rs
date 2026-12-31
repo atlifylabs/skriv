@@ -1357,16 +1357,16 @@ fn sanitize_filename_stem(filename: Option<&str>) -> Option<String> {
 }
 
 fn resolve_attachment_ext(filename: Option<&str>, mime: &str) -> String {
-    if let Some(name) = filename {
-        if let Some(ext) = Path::new(name).extension().and_then(|s| s.to_str()) {
-            let cleaned: String = ext
-                .chars()
-                .filter(|c| c.is_ascii_alphanumeric())
-                .map(|c| c.to_ascii_lowercase())
-                .collect();
-            if !cleaned.is_empty() && cleaned.len() <= 8 && cleaned != "bin" {
-                return cleaned;
-            }
+    if let Some(name) = filename
+        && let Some(ext) = Path::new(name).extension().and_then(|s| s.to_str())
+    {
+        let cleaned: String = ext
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .map(|c| c.to_ascii_lowercase())
+            .collect();
+        if !cleaned.is_empty() && cleaned.len() <= 8 && cleaned != "bin" {
+            return cleaned;
         }
     }
     ext_for_mime(mime).to_string()
@@ -1811,7 +1811,7 @@ mod tests {
                 7,
                 MessageStatus::Sending,
                 "",
-                &[path_str.clone()],
+                std::slice::from_ref(&path_str),
                 true,
                 -1,
                 1000,

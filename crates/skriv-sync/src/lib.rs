@@ -100,10 +100,12 @@ mod integration_tests {
         SkrivSyncServer,
     };
 
+    type SentMmsRecord = (String, Vec<String>, String, usize);
+
     #[derive(Default)]
     struct MockPhoneBridge {
         sent_sms: Mutex<Vec<(String, Vec<String>, String)>>,
-        sent_mms: Mutex<Vec<(String, Vec<String>, String, usize)>>,
+        sent_mms: Mutex<Vec<SentMmsRecord>>,
         marked_read: Mutex<Vec<(i64, i64)>>,
         deleted_msgs: Mutex<Vec<String>>,
         attachments: Mutex<Vec<(String, String, Vec<u8>)>>,
@@ -304,10 +306,8 @@ mod integration_tests {
                     DesktopEvent::ConnectionChanged(ConnectionState::Connected { .. }) => {
                         saw_connected = true;
                     }
-                    DesktopEvent::DataChanged => {
-                        if !desktop.store().list_threads()?.is_empty() {
-                            saw_synced = true;
-                        }
+                    DesktopEvent::DataChanged if !desktop.store().list_threads()?.is_empty() => {
+                        saw_synced = true;
                     }
                     _ => {}
                 }
@@ -447,11 +447,10 @@ mod integration_tests {
         while tokio::time::Instant::now() < deadline {
             if let Ok(Ok(DesktopEvent::DataChanged)) =
                 tokio::time::timeout(Duration::from_millis(500), rx.recv()).await
+                && desktop.store().list_threads()?.iter().any(|t| t.id == 42)
             {
-                if desktop.store().list_threads()?.iter().any(|t| t.id == 42) {
-                    synced = true;
-                    break;
-                }
+                synced = true;
+                break;
             }
         }
         assert!(

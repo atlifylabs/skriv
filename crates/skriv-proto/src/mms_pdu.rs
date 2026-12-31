@@ -289,10 +289,10 @@ impl<'a> Cursor<'a> {
                         let _ = self.read_integer_value();
                     }
                     PARAM_NAME_DEPRECATED | PARAM_FILENAME => {
-                        if let Ok(name) = self.read_text_string() {
-                            if !name.is_empty() {
-                                filename = Some(name);
-                            }
+                        if let Ok(name) = self.read_text_string()
+                            && !name.is_empty()
+                        {
+                            filename = Some(name);
                         }
                     }
                     PARAM_TYPE | PARAM_START => {
@@ -665,11 +665,11 @@ pub fn encode_send_req(input: &MmsSendInput) -> Result<Vec<u8>, MmsPduError> {
         write_text_string(&mut out, &formatted);
     }
     // 6. Optional Subject
-    if let Some(subj) = &input.subject {
-        if !subj.is_empty() {
-            out.push(H_SUBJECT);
-            write_encoded_utf8_string(&mut out, subj);
-        }
+    if let Some(subj) = &input.subject
+        && !subj.is_empty()
+    {
+        out.push(H_SUBJECT);
+        write_encoded_utf8_string(&mut out, subj);
     }
     // 7. Message-Class: Personal (0x80)
     out.push(H_MESSAGE_CLASS);
@@ -681,15 +681,15 @@ pub fn encode_send_req(input: &MmsSendInput) -> Result<Vec<u8>, MmsPduError> {
 
     // Build part list (optional UTF-8 text + media parts)
     let mut all_parts: Vec<MmsPart> = Vec::new();
-    if let Some(text) = &input.text {
-        if !text.is_empty() {
-            all_parts.push(MmsPart {
-                content_type: "text/plain".into(),
-                content_id: Some("text0".into()),
-                filename: Some("text0.txt".into()),
-                data: text.as_bytes().to_vec(),
-            });
-        }
+    if let Some(text) = &input.text
+        && !text.is_empty()
+    {
+        all_parts.push(MmsPart {
+            content_type: "text/plain".into(),
+            content_id: Some("text0".into()),
+            filename: Some("text0.txt".into()),
+            data: text.as_bytes().to_vec(),
+        });
     }
     all_parts.extend(input.attachments.iter().cloned());
 

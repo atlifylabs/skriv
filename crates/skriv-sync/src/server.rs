@@ -42,6 +42,7 @@ pub trait PhoneBridge: Send + Sync + 'static {
         subscription_id: i32,
     ) -> Result<(String, i64, MessageStatus)>;
 
+    #[allow(clippy::type_complexity)]
     fn get_attachment(&self, part_id: &str) -> Result<Option<(String, Option<String>, Vec<u8>)>>;
     fn mark_read(&self, thread_id: i64, read_up_to_ms: i64) -> Result<()>;
     fn update_thread_flags(&self, thread_id: i64, flags: ThreadFlags) -> Result<()>;
@@ -459,33 +460,28 @@ impl ProtocolHandler for PostHandler {
         let count = self.0.connected_count.fetch_add(1, Ordering::SeqCst) + 1;
         self.0.bridge.on_connection_changed(count);
 
-        loop {
-            match connection.accept_bi().await {
-                Ok((send, recv)) => {
-                    let now_direct = connection
-                        .paths()
-                        .iter()
-                        .any(|p| p.is_selected() && p.is_ip());
-                    if now_direct != is_direct {
-                        is_direct = now_direct;
-                        if is_direct {
-                            self.0.direct_count.fetch_add(1, Ordering::SeqCst);
-                        } else {
-                            self.0.direct_count.fetch_sub(1, Ordering::SeqCst);
-                        }
-                        self.0
-                            .bridge
-                            .on_connection_changed(self.0.connected_count.load(Ordering::Relaxed));
-                    }
-                    let shared = self.0.clone();
-                    tokio::spawn(async move {
-                        if let Err(err) = handle_stream(shared, send, recv).await {
-                            log::debug!("post stream ended: {err:#}");
-                        }
-                    });
+        while let Ok((send, recv)) = connection.accept_bi().await {
+            let now_direct = connection
+                .paths()
+                .iter()
+                .any(|p| p.is_selected() && p.is_ip());
+            if now_direct != is_direct {
+                is_direct = now_direct;
+                if is_direct {
+                    self.0.direct_count.fetch_add(1, Ordering::SeqCst);
+                } else {
+                    self.0.direct_count.fetch_sub(1, Ordering::SeqCst);
                 }
-                Err(_) => break,
+                self.0
+                    .bridge
+                    .on_connection_changed(self.0.connected_count.load(Ordering::Relaxed));
             }
+            let shared = self.0.clone();
+            tokio::spawn(async move {
+                if let Err(err) = handle_stream(shared, send, recv).await {
+                    log::debug!("post stream ended: {err:#}");
+                }
+            });
         }
 
         if is_direct {

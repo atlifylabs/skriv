@@ -402,18 +402,19 @@ impl SkrivDesktopApp {
         subs.push(cx.observe_window_activation(window, |this, window, cx| {
             let active = window.is_window_active();
             this.window_active = active;
-            if active && !this.composing_new {
-                if let Some(tid) = this.selected_thread_id {
-                    notifications::clear_thread(tid);
-                    if let Some(t) = this.threads.iter().find(|t| t.id == tid) {
-                        if t.unread_count > 0 {
-                            let engine = this.engine.clone();
-                            let ts = t.last_msg_ms;
-                            this.rt.spawn(async move {
-                                let _ = engine.mark_thread_read(tid, ts).await;
-                            });
-                        }
-                    }
+            if active
+                && !this.composing_new
+                && let Some(tid) = this.selected_thread_id
+            {
+                notifications::clear_thread(tid);
+                if let Some(t) = this.threads.iter().find(|t| t.id == tid)
+                    && t.unread_count > 0
+                {
+                    let engine = this.engine.clone();
+                    let ts = t.last_msg_ms;
+                    this.rt.spawn(async move {
+                        let _ = engine.mark_thread_read(tid, ts).await;
+                    });
                 }
             }
             cx.notify();
@@ -580,10 +581,10 @@ impl SkrivDesktopApp {
                 let pref = ThemePreference::from_meta(Some(mode.as_str()));
                 app.set_theme_preference(pref, window, cx);
             }
-            if let Ok(ver) = std::env::var("SKRIV_DEMO_UPDATE") {
-                if !ver.trim().is_empty() {
-                    app.demo_update_ver = Some(ver.trim().to_string());
-                }
+            if let Ok(ver) = std::env::var("SKRIV_DEMO_UPDATE")
+                && !ver.trim().is_empty()
+            {
+                app.demo_update_ver = Some(ver.trim().to_string());
             }
             if let Ok(view) = std::env::var("SKRIV_DEMO_VIEW") {
                 match view.as_str() {
@@ -605,12 +606,11 @@ impl SkrivDesktopApp {
         // if starting fresh/unpaired, arm after the first non-empty sync snapshot so
         // historical messages never trigger a toast flood.
         app.sync_notifications_armed = !app.threads.is_empty();
-        if let Some(tid) = app.selected_thread_id {
-            if let Some(d) = app.drafts.get(&tid).cloned() {
-                if !d.is_empty() {
-                    app.pending_composer_draft = Some(d);
-                }
-            }
+        if let Some(tid) = app.selected_thread_id
+            && let Some(d) = app.drafts.get(&tid).cloned()
+            && !d.is_empty()
+        {
+            app.pending_composer_draft = Some(d);
         }
         if !app.engine.is_paired() {
             app.refresh_desktop_qr(cx);
@@ -788,10 +788,10 @@ impl SkrivDesktopApp {
     }
 
     fn effective_update_status(&self, cx: &Context<Self>) -> UpdateStatus {
-        if let Some(ref v) = self.demo_update_ver {
-            if let Ok(parsed) = gpui_updater::Version::parse(v) {
-                return UpdateStatus::Available(parsed);
-            }
+        if let Some(ref v) = self.demo_update_ver
+            && let Ok(parsed) = gpui_updater::Version::parse(v)
+        {
+            return UpdateStatus::Available(parsed);
         }
         self.updater.read(cx).status().clone()
     }
@@ -1529,20 +1529,20 @@ impl SkrivDesktopApp {
         }
 
         // Message content hits across all threads when typing >= 2 chars
-        if q.len() >= 2 {
-            if let Ok(hits) = self.engine.store().search_messages(&q, 60) {
-                for hit in hits {
-                    msg_hits.push(QuickJumpItem {
-                        category: "Messages",
-                        title: hit.thread_title,
-                        subtitle: hit.body,
-                        meta: Some(format_short_time(hit.timestamp_ms)),
-                        action: QuickJumpAction::Message {
-                            thread_id: hit.thread_id,
-                            msg_id: hit.msg_id,
-                        },
-                    });
-                }
+        if q.len() >= 2
+            && let Ok(hits) = self.engine.store().search_messages(&q, 60)
+        {
+            for hit in hits {
+                msg_hits.push(QuickJumpItem {
+                    category: "Messages",
+                    title: hit.thread_title,
+                    subtitle: hit.body,
+                    meta: Some(format_short_time(hit.timestamp_ms)),
+                    action: QuickJumpAction::Message {
+                        thread_id: hit.thread_id,
+                        msg_id: hit.msg_id,
+                    },
+                });
             }
         }
 
@@ -1670,16 +1670,16 @@ impl SkrivDesktopApp {
 
     fn scroll_item_to_center(&self, ix: usize) {
         let viewport = self.messages_scroll.bounds();
-        if viewport.size.height > px(0.) {
-            if let Some(item_bounds) = self.messages_scroll.bounds_for_item(ix) {
-                let viewport_center_y = viewport.top() + viewport.size.height * 0.5;
-                let item_center_y = item_bounds.top() + item_bounds.size.height * 0.5;
-                let max_y = self.messages_scroll.max_offset().y;
-                let desired_y = (viewport_center_y - item_center_y).min(px(0.)).max(-max_y);
-                let cur_x = self.messages_scroll.offset().x;
-                self.messages_scroll.set_offset(point(cur_x, desired_y));
-                return;
-            }
+        if viewport.size.height > px(0.)
+            && let Some(item_bounds) = self.messages_scroll.bounds_for_item(ix)
+        {
+            let viewport_center_y = viewport.top() + viewport.size.height * 0.5;
+            let item_center_y = item_bounds.top() + item_bounds.size.height * 0.5;
+            let max_y = self.messages_scroll.max_offset().y;
+            let desired_y = (viewport_center_y - item_center_y).min(px(0.)).max(-max_y);
+            let cur_x = self.messages_scroll.offset().x;
+            self.messages_scroll.set_offset(point(cur_x, desired_y));
+            return;
         }
         self.messages_scroll.scroll_to_top_of_item(ix);
     }
@@ -1751,10 +1751,8 @@ impl SkrivDesktopApp {
                 if focus_composer { window } else { None },
                 cx,
             );
-        } else if focus_composer {
-            if let Some(w) = window {
-                self.composer_input.update(cx, |st, cx| st.focus(w, cx));
-            }
+        } else if focus_composer && let Some(w) = window {
+            self.composer_input.update(cx, |st, cx| st.focus(w, cx));
         }
         self.pending_scroll_bottom = false;
         if let Some((ix, visible_msg_id)) = self.compute_message_child_target(&msg_id) {
@@ -2364,11 +2362,12 @@ impl SkrivDesktopApp {
         if self.image_dims.contains_key(path) {
             return;
         }
-        if let Ok((w, h)) = image::image_dimensions(path) {
-            if w > 0 && h > 0 {
-                self.image_dims
-                    .insert(path.to_path_buf(), (w as f32, h as f32));
-            }
+        if let Ok((w, h)) = image::image_dimensions(path)
+            && w > 0
+            && h > 0
+        {
+            self.image_dims
+                .insert(path.to_path_buf(), (w as f32, h as f32));
         }
     }
 
@@ -6589,54 +6588,54 @@ impl SkrivDesktopApp {
                 .filename
                 .clone()
                 .unwrap_or_else(|| att.mime_type.clone());
-            if let Some(ref path) = cached {
-                if att.mime_type.starts_with("image/") {
-                    if first_cached_image.is_none() {
-                        first_cached_image = Some(path.clone());
-                    }
-                    let preview_path = path.clone();
-                    let mid_for_rclick = msg_id.clone();
-                    let dims = self.image_dims.get(path).copied();
-                    let mut img_box = div()
-                        .id(SharedString::from(format!("img-{pid}")))
-                        .cursor_pointer()
-                        .rounded(px(8.))
-                        .overflow_hidden()
-                        .bg(p.bg_canvas)
-                        .border_1()
-                        .border_color(p.border_hairline)
-                        .on_mouse_down(
-                            MouseButton::Right,
-                            cx.listener(move |this, _, _, cx| {
-                                this.msg_menu_id = Some(mid_for_rclick.clone());
-                                this.msg_menu_confirm_delete = false;
-                                this.thread_menu_id = None;
-                                cx.stop_propagation();
-                                cx.notify();
-                            }),
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.lightbox_path = Some(preview_path.clone());
-                            cx.notify();
-                        }));
-                    if let Some((dw, dh)) = dims.map(|d| fit_image_box(d, 320., 260.)) {
-                        img_box = img_box.w(px(dw)).h(px(dh)).child(
-                            img(path.clone())
-                                .w(px(dw))
-                                .h(px(dh))
-                                .object_fit(ObjectFit::Cover),
-                        );
-                    } else {
-                        img_box = img_box.child(
-                            img(path.clone())
-                                .max_w(px(320.))
-                                .max_h(px(260.))
-                                .object_fit(ObjectFit::Contain),
-                        );
-                    }
-                    bubble = bubble.child(img_box);
-                    continue;
+            if let Some(ref path) = cached
+                && att.mime_type.starts_with("image/")
+            {
+                if first_cached_image.is_none() {
+                    first_cached_image = Some(path.clone());
                 }
+                let preview_path = path.clone();
+                let mid_for_rclick = msg_id.clone();
+                let dims = self.image_dims.get(path).copied();
+                let mut img_box = div()
+                    .id(SharedString::from(format!("img-{pid}")))
+                    .cursor_pointer()
+                    .rounded(px(8.))
+                    .overflow_hidden()
+                    .bg(p.bg_canvas)
+                    .border_1()
+                    .border_color(p.border_hairline)
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, _, _, cx| {
+                            this.msg_menu_id = Some(mid_for_rclick.clone());
+                            this.msg_menu_confirm_delete = false;
+                            this.thread_menu_id = None;
+                            cx.stop_propagation();
+                            cx.notify();
+                        }),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.lightbox_path = Some(preview_path.clone());
+                        cx.notify();
+                    }));
+                if let Some((dw, dh)) = dims.map(|d| fit_image_box(d, 320., 260.)) {
+                    img_box = img_box.w(px(dw)).h(px(dh)).child(
+                        img(path.clone())
+                            .w(px(dw))
+                            .h(px(dh))
+                            .object_fit(ObjectFit::Cover),
+                    );
+                } else {
+                    img_box = img_box.child(
+                        img(path.clone())
+                            .max_w(px(320.))
+                            .max_h(px(260.))
+                            .object_fit(ObjectFit::Contain),
+                    );
+                }
+                bubble = bubble.child(img_box);
+                continue;
             }
             let loading = self.in_flight_attachments.contains(&pid);
             if att.mime_type.starts_with("image/") && loading {
@@ -9965,7 +9964,7 @@ fn open_file_with_os(path: &Path) -> anyhow::Result<()> {
     #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     {
         std::process::Command::new("xdg-open").arg(path).spawn()?;
-        return Ok(());
+        Ok(())
     }
 }
 
@@ -9989,7 +9988,7 @@ fn reveal_file_in_folder(path: &Path) -> anyhow::Result<()> {
         if let Some(parent) = path.parent() {
             std::process::Command::new("xdg-open").arg(parent).spawn()?;
         }
-        return Ok(());
+        Ok(())
     }
 }
 
@@ -10006,11 +10005,11 @@ fn find_multi_token_ranges(text: &str, query: &str) -> Vec<std::ops::Range<usize
     raw.sort_by_key(|r| (r.start, r.end));
     let mut merged: Vec<std::ops::Range<usize>> = Vec::with_capacity(raw.len());
     for r in raw {
-        if let Some(last) = merged.last_mut() {
-            if r.start <= last.end {
-                last.end = last.end.max(r.end);
-                continue;
-            }
+        if let Some(last) = merged.last_mut()
+            && r.start <= last.end
+        {
+            last.end = last.end.max(r.end);
+            continue;
         }
         merged.push(r);
     }
@@ -10100,6 +10099,7 @@ fn selectable_plain(id: impl Into<ElementId>, text: &str) -> TextView {
         .style(TextViewStyle::default().paragraph_gap(rems(0.0)))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn selectable_message_html(
     id: impl Into<ElementId>,
     text: &str,
@@ -10162,7 +10162,7 @@ fn find_url_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
         let tail = &text[start..];
         let raw_len = tail.find(|c: char| c.is_whitespace()).unwrap_or(tail.len());
         let raw = &tail[..raw_len];
-        let clean = raw.trim_end_matches(|c: char| matches!(c, '.' | ',' | ')' | '!' | '?'));
+        let clean = raw.trim_end_matches(['.', ',', ')', '!', '?']);
         let end = start + clean.len();
         if end > start {
             urls.push(start..end);

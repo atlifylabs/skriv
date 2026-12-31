@@ -79,70 +79,68 @@ pub fn parse_sms_reaction(body: &str) -> Option<ParsedReaction> {
 
     // 1. Classic Apple iMessage Tapbacks (Add & Remove)
     for &(add_verb, rem_verb, emoji) in TAPBACK_VERBS {
-        if let Some(rest) = strip_prefix_space(trimmed, add_verb) {
-            if let Some(target) = parse_target(rest) {
-                return Some(ParsedReaction {
-                    op: ReactionOp::Add,
-                    emoji: emoji.to_string(),
-                    target,
-                });
-            }
+        if let Some(rest) = strip_prefix_space(trimmed, add_verb)
+            && let Some(target) = parse_target(rest)
+        {
+            return Some(ParsedReaction {
+                op: ReactionOp::Add,
+                emoji: emoji.to_string(),
+                target,
+            });
         }
-        if let Some(rest) = strip_prefix_space(trimmed, rem_verb) {
-            if let Some(target) = parse_target(rest) {
-                return Some(ParsedReaction {
-                    op: ReactionOp::Remove,
-                    emoji: emoji.to_string(),
-                    target,
-                });
-            }
+        if let Some(rest) = strip_prefix_space(trimmed, rem_verb)
+            && let Some(target) = parse_target(rest)
+        {
+            return Some(ParsedReaction {
+                op: ReactionOp::Remove,
+                emoji: emoji.to_string(),
+                target,
+            });
         }
     }
 
     // 2. Google Messages & iOS 18 custom emoji: "Reacted <emoji> to <target>"
-    if let Some(rest) = strip_prefix_space(trimmed, "Reacted") {
-        if let Some((emoji_raw, target_str)) = split_emoji_connector(rest, " to ") {
-            if let Some(target) = parse_target(target_str) {
-                return Some(ParsedReaction {
-                    op: ReactionOp::Add,
-                    emoji: normalize_emoji(emoji_raw),
-                    target,
-                });
-            }
-        }
+    if let Some(rest) = strip_prefix_space(trimmed, "Reacted")
+        && let Some((emoji_raw, target_str)) = split_emoji_connector(rest, " to ")
+        && let Some(target) = parse_target(target_str)
+    {
+        return Some(ParsedReaction {
+            op: ReactionOp::Add,
+            emoji: normalize_emoji(emoji_raw),
+            target,
+        });
     }
 
     // 3. Removal of custom emoji: "Removed <emoji> from <target>" or "Removed a <emoji> reaction from <target>"
-    if let Some(rest) = strip_prefix_space(trimmed, "Removed") {
-        if let Some((emoji_raw, target_str)) = split_emoji_connector(rest, " from ") {
-            let candidate = emoji_raw
-                .trim()
-                .trim_start_matches("a ")
-                .trim_end_matches(" reaction")
-                .trim();
-            if is_likely_emoji(candidate) {
-                if let Some(target) = parse_target(target_str) {
-                    return Some(ParsedReaction {
-                        op: ReactionOp::Remove,
-                        emoji: normalize_emoji(candidate),
-                        target,
-                    });
-                }
-            }
+    if let Some(rest) = strip_prefix_space(trimmed, "Removed")
+        && let Some((emoji_raw, target_str)) = split_emoji_connector(rest, " from ")
+    {
+        let candidate = emoji_raw
+            .trim()
+            .trim_start_matches("a ")
+            .trim_end_matches(" reaction")
+            .trim();
+        if is_likely_emoji(candidate)
+            && let Some(target) = parse_target(target_str)
+        {
+            return Some(ParsedReaction {
+                op: ReactionOp::Remove,
+                emoji: normalize_emoji(candidate),
+                target,
+            });
         }
     }
 
     // 4. Short Google Messages format: "<emoji> to <target>" (e.g. "🔥 to “See you there”")
-    if let Some((emoji_raw, target_str)) = split_emoji_connector(trimmed, " to ") {
-        if is_likely_emoji(emoji_raw) {
-            if let Some(target) = parse_target(target_str) {
-                return Some(ParsedReaction {
-                    op: ReactionOp::Add,
-                    emoji: normalize_emoji(emoji_raw),
-                    target,
-                });
-            }
-        }
+    if let Some((emoji_raw, target_str)) = split_emoji_connector(trimmed, " to ")
+        && is_likely_emoji(emoji_raw)
+        && let Some(target) = parse_target(target_str)
+    {
+        return Some(ParsedReaction {
+            op: ReactionOp::Add,
+            emoji: normalize_emoji(emoji_raw),
+            target,
+        });
     }
 
     None
@@ -173,7 +171,7 @@ fn is_likely_emoji(s: &str) -> bool {
         return false;
     }
     // Must contain at least one non-ASCII symbol/emoji character (excludes plain words)
-    t.chars().any(|c| !c.is_ascii())
+    !t.is_ascii()
 }
 
 fn parse_target(raw: &str) -> Option<ReactionTarget> {
@@ -257,40 +255,40 @@ pub fn fold_reactions(messages: &[Message]) -> Vec<FoldedMessage> {
         Vec::with_capacity(messages.len());
 
     for msg in messages {
-        if msg.attachments.is_empty() {
-            if let Some(parsed) = parse_sms_reaction(&msg.body) {
-                // Find the most recent preceding visible message matching target
-                let matched_idx = visible
-                    .iter()
-                    .enumerate()
-                    .rev()
-                    .find(|(_, candidate)| target_matches(&parsed.target, candidate))
-                    .map(|(idx, _)| idx);
+        if msg.attachments.is_empty()
+            && let Some(parsed) = parse_sms_reaction(&msg.body)
+        {
+            // Find the most recent preceding visible message matching target
+            let matched_idx = visible
+                .iter()
+                .enumerate()
+                .rev()
+                .find(|(_, candidate)| target_matches(&parsed.target, candidate))
+                .map(|(idx, _)| idx);
 
-                if let Some(target_idx) = matched_idx {
-                    let (sender_key, sender_label) = if msg.incoming {
-                        let label = msg
-                            .sender_name
-                            .as_deref()
-                            .map(str::trim)
-                            .filter(|s| !s.is_empty())
-                            .unwrap_or(&msg.sender)
-                            .to_string();
-                        (msg.sender.clone(), label)
-                    } else {
-                        ("__me__".to_string(), "You".to_string())
-                    };
-                    let key = (sender_key, parsed.emoji);
-                    match parsed.op {
-                        ReactionOp::Add => {
-                            per_msg[target_idx].insert(key, (!msg.incoming, sender_label));
-                        }
-                        ReactionOp::Remove => {
-                            per_msg[target_idx].remove(&key);
-                        }
+            if let Some(target_idx) = matched_idx {
+                let (sender_key, sender_label) = if msg.incoming {
+                    let label = msg
+                        .sender_name
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or(&msg.sender)
+                        .to_string();
+                    (msg.sender.clone(), label)
+                } else {
+                    ("__me__".to_string(), "You".to_string())
+                };
+                let key = (sender_key, parsed.emoji);
+                match parsed.op {
+                    ReactionOp::Add => {
+                        per_msg[target_idx].insert(key, (!msg.incoming, sender_label));
                     }
-                    continue;
+                    ReactionOp::Remove => {
+                        per_msg[target_idx].remove(&key);
+                    }
                 }
+                continue;
             }
         }
         visible.push(msg.clone());

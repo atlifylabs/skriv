@@ -44,11 +44,11 @@ impl DraftCrdtState {
                     |r| r.get(0),
                 )
                 .optional()?;
-            if let Some(bytes) = saved {
-                if !bytes.is_empty() {
-                    doc.import(&bytes)
-                        .map_err(|e| anyhow::anyhow!("import draft snapshot: {e}"))?;
-                }
+            if let Some(bytes) = saved
+                && !bytes.is_empty()
+            {
+                doc.import(&bytes)
+                    .map_err(|e| anyhow::anyhow!("import draft snapshot: {e}"))?;
             }
             self.docs.insert(thread_id, doc);
         }
@@ -64,12 +64,11 @@ pub(crate) fn load_or_create_peer_id(conn: &Connection) -> Result<u64> {
             |r| r.get(0),
         )
         .optional()?;
-    if let Some(s) = existing {
-        if let Ok(id) = s.parse::<u64>() {
-            if id != 0 {
-                return Ok(id);
-            }
-        }
+    if let Some(s) = existing
+        && let Ok(id) = s.parse::<u64>()
+        && id != 0
+    {
+        return Ok(id);
     }
     let mut id = rand::random::<u64>();
     if id == 0 {
@@ -114,14 +113,12 @@ fn read_doc_attachments(doc: &LoroDoc) -> Vec<DraftAttachmentMeta> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for i in 0..list.len() {
-        if let Some(v) = list.get(i) {
-            if let Some(LoroValue::String(s)) = v.into_value().ok() {
-                if let Ok(meta) = serde_json::from_str::<DraftAttachmentMeta>(&s) {
-                    if seen.insert(meta.id.clone()) {
-                        out.push(meta);
-                    }
-                }
-            }
+        if let Some(v) = list.get(i)
+            && let Ok(LoroValue::String(s)) = v.into_value()
+            && let Ok(meta) = serde_json::from_str::<DraftAttachmentMeta>(&s)
+            && seen.insert(meta.id.clone())
+        {
+            out.push(meta);
         }
     }
     out
@@ -222,14 +219,12 @@ pub(crate) fn remove_local_draft_attachment(
 
     let mut remove_indices = Vec::new();
     for i in 0..list.len() {
-        if let Some(v) = list.get(i) {
-            if let Some(LoroValue::String(s)) = v.into_value().ok() {
-                if let Ok(meta) = serde_json::from_str::<DraftAttachmentMeta>(&s) {
-                    if meta.id == att_id {
-                        remove_indices.push(i);
-                    }
-                }
-            }
+        if let Some(v) = list.get(i)
+            && let Ok(LoroValue::String(s)) = v.into_value()
+            && let Ok(meta) = serde_json::from_str::<DraftAttachmentMeta>(&s)
+            && meta.id == att_id
+        {
+            remove_indices.push(i);
         }
     }
     if remove_indices.is_empty() {
