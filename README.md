@@ -4,7 +4,7 @@ Minimal E-Ink SMS and MMS for the Mudita Kompakt, paired peer-to-peer over Iroh 
 
 - **Website & screenshots:** [atlify.com/skriv](https://atlify.com/skriv)
 - **Releases:** [github.com/atlifylabs/skriv/releases](https://github.com/atlifylabs/skriv/releases/latest)
-- **Relay status:** [status.atlify.com](https://status.atlify.com)
+- **Relay status:** [atlify.com/status](https://atlify.com/status)
 - **License:** Apache-2.0
 
 Screenshot assets are stored under `docs/screenshots/` for the website and release notes.
