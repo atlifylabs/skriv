@@ -108,6 +108,7 @@ pub struct SkrivDesktopApp {
     auto_update_check: bool,
     updater: Entity<Updater>,
     dismissed_update_ver: Option<String>,
+    demo_update_ver: Option<String>,
     window_active: bool,
     notif_click_tx: async_channel::Sender<i64>,
     seen_thread_last_ms: HashMap<i64, i64>,
@@ -417,6 +418,7 @@ impl SkrivDesktopApp {
             auto_update_check: initial_auto_update,
             updater: updater_entity,
             dismissed_update_ver: None,
+            demo_update_ver: None,
             window_active: initial_window_active,
             notif_click_tx,
             seen_thread_last_ms: HashMap::new(),
@@ -489,6 +491,11 @@ impl SkrivDesktopApp {
             if let Ok(mode) = std::env::var("SKRIV_DEMO_THEME") {
                 let pref = ThemePreference::from_meta(Some(mode.as_str()));
                 app.set_theme_preference(pref, window, cx);
+            }
+            if let Ok(ver) = std::env::var("SKRIV_DEMO_UPDATE") {
+                if !ver.trim().is_empty() {
+                    app.demo_update_ver = Some(ver.trim().to_string());
+                }
             }
             if let Ok(view) = std::env::var("SKRIV_DEMO_VIEW") {
                 match view.as_str() {
@@ -694,8 +701,17 @@ impl SkrivDesktopApp {
         }
     }
 
+    fn effective_update_status(&self, cx: &Context<Self>) -> UpdateStatus {
+        if let Some(ref v) = self.demo_update_ver {
+            if let Ok(parsed) = gpui_updater::Version::parse(v) {
+                return UpdateStatus::Available(parsed);
+            }
+        }
+        self.updater.read(cx).status().clone()
+    }
+
     fn toggle_update_popover(&mut self, cx: &mut Context<Self>) {
-        let ver = match self.updater.read(cx).status() {
+        let ver = match self.effective_update_status(cx) {
             UpdateStatus::Available(v) | UpdateStatus::Staged(v) => Some(v.to_string()),
             _ => self
                 .updater
@@ -1033,9 +1049,7 @@ impl SkrivDesktopApp {
 
     fn set_ui_scale(&mut self, scale: f32, window: &mut Window, cx: &mut Context<Self>) {
         let clamped = theme::clamp_scale(scale);
-        let pct = (clamped * 100.0).round() as i32;
         if (clamped - self.ui_scale).abs() < 0.001 {
-            self.set_notice(format!("Zoom · {pct}%"), cx);
             return;
         }
         self.ui_scale = clamped;
@@ -1044,7 +1058,6 @@ impl SkrivDesktopApp {
             .store()
             .set_meta("ui_scale", &format!("{clamped:.2}"));
         theme::apply_scale(clamped, window, cx);
-        self.set_notice(format!("Zoom · {pct}%"), cx);
         cx.notify();
     }
 
@@ -3238,14 +3251,14 @@ impl SkrivDesktopApp {
             (win_w - bar_right_pad - 12.0 - (pill_left_win + pill_w + 8.0)).max(28.0);
         let update_pill_avail_w = right_max_w - 36.0;
         let nav_update_info: Option<(String, String, String)> =
-            match self.updater.read(cx).status() {
+            match self.effective_update_status(cx) {
                 UpdateStatus::Available(v) => Some((
                     "Update available".to_string(),
                     "Update".to_string(),
                     format!("Skriv v{v} available — click to update"),
                 )),
                 UpdateStatus::Downloading { downloaded, total } => {
-                    let pct = updater::progress_percent(*downloaded, *total);
+                    let pct = updater::progress_percent(downloaded, total);
                     let full = match pct {
                         Some(n) => format!("Downloading {n}%…"),
                         None => "Downloading…".to_string(),
@@ -8343,7 +8356,7 @@ impl SkrivDesktopApp {
                             .child(div().w_full().h(px(1.)).bg(p.border_hairline))
                             // Updates status & action row
                             .child({
-                                let up_status = self.updater.read(cx).status().clone();
+                                let up_status = self.effective_update_status(cx);
                                 let summary =
                                     updater::status_summary(&up_status, env!("CARGO_PKG_VERSION"));
                                 let is_err = matches!(up_status, UpdateStatus::Errored(_));
@@ -9159,13 +9172,71 @@ impl SkrivDesktopApp {
                                                 .justify_between()
                                                 .child(
                                                     div()
-                                                        .font_family(MONO_FONT_FAMILY)
-                                                        .text_size(rems(10.5 / 16.))
-                                                        .text_color(p.fg_muted)
-                                                        .child(concat!(
-                                                            "Skriv ",
-                                                            env!("CARGO_PKG_VERSION")
-                                                        )),
+                                                        .flex()
+                                                        .items_center()
+                                                        .gap_1p5()
+                                                        .child(
+                                                            div()
+                                                                .font_family(MONO_FONT_FAMILY)
+                                                                .text_size(rems(10.5 / 16.))
+                                                                .text_color(p.fg_muted)
+                                                                .child(concat!(
+                                                                    "Skriv ",
+                                                                    env!("CARGO_PKG_VERSION")
+                                                                )),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .text_size(rems(10.5 / 16.))
+                                                                .text_color(p.border_strong)
+                                                                .child("·"),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .id("settings-github-link")
+                                                                .track_focus(&self.focus_for(
+                                                                    "settings-github-link",
+                                                                    cx,
+                                                                ))
+                                                                .cursor_pointer()
+                                                                .px_1p5()
+                                                                .py_0p5()
+                                                                .rounded(px(4.))
+                                                                .border_1()
+                                                                .border_color(
+                                                                    gpui_kit::transparent_black(),
+                                                                )
+                                                                .hover(move |s| {
+                                                                    s.bg(p.bg_surface_hover)
+                                                                        .text_color(p.fg_primary)
+                                                                })
+                                                                .focus_visible(focus_ring(p))
+                                                                .tooltip(tip(
+                                                                    "Open kongeskog/skriv on GitHub",
+                                                                ))
+                                                                .font_family(MONO_FONT_FAMILY)
+                                                                .text_size(rems(10.5 / 16.))
+                                                                .text_color(p.fg_muted)
+                                                                .on_click(cx.listener(
+                                                                    |_, ev: &ClickEvent, _, cx| {
+                                                                        if ev.standard_click() {
+                                                                            cx.open_url("https://github.com/kongeskog/skriv");
+                                                                        }
+                                                                    },
+                                                                ))
+                                                                .on_key_down(cx.listener(
+                                                                    |_,
+                                                                     ev: &KeyDownEvent,
+                                                                     _,
+                                                                     cx| {
+                                                                        if is_activate_key(ev) {
+                                                                            cx.open_url("https://github.com/kongeskog/skriv");
+                                                                            cx.stop_propagation();
+                                                                        }
+                                                                    },
+                                                                ))
+                                                                .child("GitHub ↗"),
+                                                        ),
                                                 )
                                                 .child({
                                                     let id_copied = self.is_copied("copy-desktop-id");
@@ -9313,9 +9384,16 @@ impl Render for SkrivDesktopApp {
                 .children(self.render_modal_overlay(cx))
                 .when_some(
                     if self.modal_stack.is_empty() && self.banner_message.is_none() {
-                        let up_ref = self.updater.read(cx);
-                        let avail_ver = up_ref.available().map(|r| r.version.to_string());
-                        match up_ref.status() {
+                        let avail_ver = self
+                            .demo_update_ver
+                            .clone()
+                            .or_else(|| {
+                                self.updater
+                                    .read(cx)
+                                    .available()
+                                    .map(|r| r.version.to_string())
+                            });
+                        match self.effective_update_status(cx) {
                             UpdateStatus::Available(v)
                                 if self.dismissed_update_ver.as_deref()
                                     != Some(v.to_string().as_str()) =>
@@ -9332,7 +9410,7 @@ impl Render for SkrivDesktopApp {
                                 ))
                             }
                             UpdateStatus::Downloading { downloaded, total } => {
-                                let label = match updater::progress_percent(*downloaded, *total) {
+                                let label = match updater::progress_percent(downloaded, total) {
                                     Some(pct) => format!("Downloading update… {pct}%"),
                                     None => "Downloading update…".to_string(),
                                 };
@@ -9461,17 +9539,27 @@ impl Render for SkrivDesktopApp {
                                 .max_w(px(360.))
                                 .px_3()
                                 .py_2()
-                                .rounded(px(8.))
+                                .rounded(px(9.))
                                 .bg(if is_err { p.err_banner_bg } else { p.bg_surface })
                                 .border_1()
                                 .border_color(if is_err { p.accent_red } else { p.border_strong })
+                                .shadow_md()
+                                .occlude()
                                 .flex()
                                 .items_center()
-                                .gap_3()
+                                .gap_2p5()
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                 .child(
                                     div()
+                                        .size(px(6.))
+                                        .rounded_full()
+                                        .bg(if is_err { p.accent_red } else { p.accent_blue })
+                                        .flex_shrink_0(),
+                                )
+                                .child(
+                                    div()
                                         .text_xs()
+                                        .font_weight(FontWeight::MEDIUM)
                                         .text_color(if is_err {
                                             p.accent_red
                                         } else {
@@ -9483,14 +9571,17 @@ impl Render for SkrivDesktopApp {
                                     div()
                                         .id("dismiss-banner")
                                         .cursor_pointer()
-                                        .text_xs()
-                                        .text_color(p.fg_muted)
-                                        .hover(move |s| s.text_color(p.fg_primary))
+                                        .size(px(20.))
+                                        .rounded(px(5.))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .hover(move |s| s.bg(p.bg_surface_hover))
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.banner_message = None;
                                             cx.notify();
                                         }))
-                                        .child("×"),
+                                        .child(icons::x(12., p.fg_muted)),
                                 ),
                         )
                         .with_priority(LAYER_TOAST),
