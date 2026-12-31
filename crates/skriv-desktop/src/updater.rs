@@ -106,11 +106,17 @@ pub fn requires_manual_download(status: &UpdateStatus) -> bool {
     )
 }
 
+/// Percentage (0–100) when total byte length is known.
+pub fn progress_percent(downloaded: u64, total: Option<u64>) -> Option<u64> {
+    total
+        .filter(|t| *t > 0)
+        .map(|tot| (downloaded.saturating_mul(100) / tot).min(100))
+}
+
 /// Concise, user-friendly status summary for the Settings Updates row.
 pub fn status_summary(status: &UpdateStatus, current_ver: &str) -> String {
     match status {
-        UpdateStatus::Idle => format!("v{current_ver}"),
-        UpdateStatus::Checking => "Checking for updates…".to_string(),
+        UpdateStatus::Idle | UpdateStatus::Checking => format!("v{current_ver}"),
         UpdateStatus::UpToDate => format!("v{current_ver} · Up to date"),
         UpdateStatus::Available(v) => format!("v{v} available"),
         UpdateStatus::Downloading { downloaded, total } => match total {
@@ -125,7 +131,7 @@ pub fn status_summary(status: &UpdateStatus, current_ver: &str) -> String {
                 format!("Downloading… {dl_mb:.1} MB")
             }
         },
-        UpdateStatus::Installing => "Verifying and installing…".to_string(),
+        UpdateStatus::Installing => "Verifying signature & installing…".to_string(),
         UpdateStatus::Staged(v) => format!("v{v} ready — restart to finish"),
         UpdateStatus::Errored(err) => match err.kind() {
             ErrorKind::Location | ErrorKind::Permission | ErrorKind::Unsupported => {

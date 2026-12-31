@@ -384,13 +384,6 @@ impl SkrivDesktopApp {
             .flatten()
             .map(|v| v != "0" && !v.eq_ignore_ascii_case("false"))
             .unwrap_or(true);
-        let last_update_check_ms: i64 = engine
-            .store()
-            .get_meta(updater::META_LAST_UPDATE_CHECK_MS)
-            .ok()
-            .flatten()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0);
         let updater_entity = updater::build_updater(engine.store().data_dir().to_path_buf(), cx);
         subs.push(cx.observe(&updater_entity, |_, _, cx| cx.notify()));
         let initial_window_active = window.is_window_active();
@@ -528,19 +521,47 @@ impl SkrivDesktopApp {
             app.refresh_desktop_qr(cx);
         }
         if std::env::var("SKRIV_DEMO").ok().as_deref() != Some("1")
-            && initial_auto_update
             && updater::can_self_update()
-            && updater::should_auto_check(last_update_check_ms, skriv_sync::now_ms())
         {
             let weak_self = cx.entity().downgrade();
             cx.spawn(async move |_, cx| {
-                // Wait a few seconds after launch so startup stays instant and quiet.
-                cx.background_executor()
-                    .timer(std::time::Duration::from_secs(6))
-                    .await;
-                let _ = weak_self.update(cx, |this, cx| {
-                    this.check_for_updates(cx);
-                });
+                // Wait a few seconds after launch so startup stays instant and quiet,
+                // then wake hourly so long-running sessions still check once every 24h.
+                let mut wait = std::time::Duration::from_secs(6);
+                loop {
+                    cx.background_executor().timer(wait).await;
+                    let alive = weak_self
+                        .update(cx, |this, cx| {
+                            if !this.auto_update_check {
+                                return;
+                            }
+                            let idle = matches!(
+                                this.updater.read(cx).status(),
+                                UpdateStatus::Idle
+                                    | UpdateStatus::UpToDate
+                                    | UpdateStatus::Errored(_)
+                            );
+                            if !idle {
+                                return;
+                            }
+                            let last_ms: i64 = this
+                                .engine
+                                .store()
+                                .get_meta(updater::META_LAST_UPDATE_CHECK_MS)
+                                .ok()
+                                .flatten()
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or(0);
+                            if updater::should_auto_check(last_ms, skriv_sync::now_ms()) {
+                                this.check_for_updates(cx);
+                            }
+                        })
+                        .is_ok();
+                    if !alive {
+                        break;
+                    }
+                    wait = std::time::Duration::from_secs(3600);
+                }
             })
             .detach();
         }
@@ -653,6 +674,7 @@ impl SkrivDesktopApp {
         match status {
             UpdateStatus::Available(_) => {
                 if updater::can_self_update() {
+                    self.dismissed_update_ver = None;
                     self.updater
                         .update(cx, |u, cx| u.download_and_install(cx));
                 } else {
@@ -670,6 +692,92 @@ impl SkrivDesktopApp {
                 self.check_for_updates(cx);
             }
         }
+    }
+
+    fn toggle_update_popover(&mut self, cx: &mut Context<Self>) {
+        let ver = match self.updater.read(cx).status() {
+            UpdateStatus::Available(v) | UpdateStatus::Staged(v) => Some(v.to_string()),
+            _ => self
+                .updater
+                .read(cx)
+                .available()
+                .map(|r| r.version.to_string()),
+        };
+        if !self.modal_stack.is_empty() {
+            self.close_all_modals(None, cx);
+            self.dismissed_update_ver = None;
+            cx.notify();
+            return;
+        }
+        if self.dismissed_update_ver.as_deref() == ver.as_deref() {
+            self.dismissed_update_ver = None;
+        } else {
+            self.dismissed_update_ver = ver;
+        }
+        cx.notify();
+    }
+
+    fn render_update_action_button(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        primary: bool,
+        disabled: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let p = self.palette();
+        let fh = self.focus_for(id, cx);
+        let bg = if primary {
+            p.accent_green
+        } else {
+            p.bg_surface
+        };
+        let border = if primary {
+            p.accent_green
+        } else {
+            p.border_hairline
+        };
+        let fg = if disabled {
+            p.fg_muted
+        } else if primary {
+            rgb(0xFFFFFF).into()
+        } else {
+            p.fg_primary
+        };
+
+        div()
+            .id(id)
+            .when(!disabled, |el| el.track_focus(&fh).cursor_pointer())
+            .flex_shrink_0()
+            .h(self.sp(26.))
+            .px_3()
+            .rounded(px(7.))
+            .bg(bg)
+            .border_1()
+            .border_color(border)
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_xs()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(fg)
+            .when(!disabled && !primary, |el| {
+                el.hover(move |s| s.bg(p.bg_surface_hover).border_color(p.border_strong))
+            })
+            .when(!disabled && primary, |el| el.hover(|s| s.opacity(0.88)))
+            .when(!disabled, |el| {
+                el.focus_visible(focus_ring(p))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.trigger_update_action(cx);
+                    }))
+                    .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+                        if is_activate_key(ev) {
+                            this.trigger_update_action(cx);
+                            cx.stop_propagation();
+                        }
+                    }))
+            })
+            .child(label)
     }
 
     fn check_incoming_notifications(&mut self) {
@@ -3124,6 +3232,50 @@ impl SkrivDesktopApp {
         let pill_left_rel = (pill_left_win - bar_x0).max(0.0);
         // Left wing starts at bar_x0 + 12px (`px_3`), so stop cleanly 8px before the search pill
         let left_max_w = (pill_left_win - 8.0 - (bar_x0 + 12.0)).max(64.0);
+        // Right wing sits between the search pill and the native window controls (Windows/Linux)
+        let bar_right_pad = if cfg!(target_os = "macos") { 12.0 } else { 150.0 };
+        let right_max_w =
+            (win_w - bar_right_pad - 12.0 - (pill_left_win + pill_w + 8.0)).max(28.0);
+        let update_pill_avail_w = right_max_w - 36.0;
+        let nav_update_info: Option<(String, String, String)> =
+            match self.updater.read(cx).status() {
+                UpdateStatus::Available(v) => Some((
+                    "Update available".to_string(),
+                    "Update".to_string(),
+                    format!("Skriv v{v} available — click to update"),
+                )),
+                UpdateStatus::Downloading { downloaded, total } => {
+                    let pct = updater::progress_percent(*downloaded, *total);
+                    let full = match pct {
+                        Some(n) => format!("Downloading {n}%…"),
+                        None => "Downloading…".to_string(),
+                    };
+                    let compact = match pct {
+                        Some(n) => format!("{n}%…"),
+                        None => "Updating…".to_string(),
+                    };
+                    Some((full, compact, "Downloading Skriv update…".to_string()))
+                }
+                UpdateStatus::Installing => Some((
+                    "Installing…".to_string(),
+                    "Installing".to_string(),
+                    "Verifying and installing Skriv update…".to_string(),
+                )),
+                UpdateStatus::Staged(v) => Some((
+                    "Restart to update".to_string(),
+                    "Restart".to_string(),
+                    format!("Skriv v{v} ready — click to restart"),
+                )),
+                _ => None,
+            };
+        let show_nav_update_pill =
+            nav_update_info.is_some() && update_pill_avail_w >= 76.0 * self.ui_scale;
+        let use_full_update_label = update_pill_avail_w >= 136.0 * self.ui_scale;
+        let show_settings_update_dot = nav_update_info.is_some() && !show_nav_update_pill;
+        let settings_tip = match (&nav_update_info, show_settings_update_dot) {
+            (Some((_, _, tip_msg)), true) => format!("Settings · {tip_msg}"),
+            _ => "Settings".to_string(),
+        };
 
         TitleBar::new().h(self.sp(38.)).child(
             div()
@@ -3264,7 +3416,7 @@ impl SkrivDesktopApp {
                                 .child("Ctrl+K"),
                         ),
                 )
-                // Right: settings button
+                // Right: optional update indicator pill + settings button
                 .child(
                     div()
                         .flex_shrink_0()
@@ -3275,12 +3427,75 @@ impl SkrivDesktopApp {
                             div()
                                 .flex()
                                 .items_center()
-                                .gap_1()
+                                .gap_1p5()
                                 .occlude()
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .when_some(
+                                    if show_nav_update_pill {
+                                        nav_update_info.clone()
+                                    } else {
+                                        None
+                                    },
+                                    |row, (full_lbl, compact_lbl, tip_msg)| {
+                                        let label = if use_full_update_label {
+                                            full_lbl
+                                        } else {
+                                            compact_lbl
+                                        };
+                                        row.child(
+                                            div()
+                                                .id("nav-update-pill")
+                                                .track_focus(
+                                                    &self.focus_for("nav-update-pill", cx),
+                                                )
+                                                .cursor_pointer()
+                                                .h(self.sp(24.))
+                                                .px_2p5()
+                                                .rounded(px(999.))
+                                                .bg(p.bg_surface)
+                                                .border_1()
+                                                .border_color(p.border_hairline)
+                                                .hover(move |s| {
+                                                    s.bg(p.bg_surface_hover)
+                                                        .border_color(p.border_strong)
+                                                })
+                                                .focus_visible(focus_ring(p))
+                                                .tooltip(tip_string(tip_msg))
+                                                .flex()
+                                                .items_center()
+                                                .gap_1p5()
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.toggle_update_popover(cx);
+                                                }))
+                                                .on_key_down(cx.listener(
+                                                    |this, ev: &KeyDownEvent, _, cx| {
+                                                        if is_activate_key(ev) {
+                                                            this.toggle_update_popover(cx);
+                                                            cx.stop_propagation();
+                                                        }
+                                                    },
+                                                ))
+                                                .child(
+                                                    div()
+                                                        .flex_shrink_0()
+                                                        .size(px(6.))
+                                                        .rounded_full()
+                                                        .bg(p.accent_green),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .text_xs()
+                                                        .font_weight(FontWeight::MEDIUM)
+                                                        .text_color(p.fg_primary)
+                                                        .child(label),
+                                                ),
+                                        )
+                                    },
+                                )
                                 .child(
                                     div()
                                         .id("sync-settings")
+                                        .relative()
                                         .track_focus(&self.focus_for("sync-settings", cx))
                                         .cursor_pointer()
                                         .size(px(28.))
@@ -3292,7 +3507,7 @@ impl SkrivDesktopApp {
                                         .justify_center()
                                         .hover(move |s| s.bg(p.bg_surface_hover))
                                         .focus_visible(focus_ring(p))
-                                        .tooltip(tip("Settings"))
+                                        .tooltip(tip_string(settings_tip))
                                         .on_click(cx.listener(|this, _, window, cx| {
                                             this.open_settings_modal(window, cx);
                                         }))
@@ -3304,7 +3519,18 @@ impl SkrivDesktopApp {
                                                 }
                                             },
                                         ))
-                                        .child(icons::settings(14., p.fg_secondary)),
+                                        .child(icons::settings(14., p.fg_secondary))
+                                        .when(show_settings_update_dot, |btn| {
+                                            btn.child(
+                                                div()
+                                                    .absolute()
+                                                    .top(px(4.))
+                                                    .right(px(4.))
+                                                    .size(px(6.))
+                                                    .rounded_full()
+                                                    .bg(p.accent_green),
+                                            )
+                                        }),
                                 ),
                         ),
                 ),
@@ -8102,25 +8328,28 @@ impl SkrivDesktopApp {
                                     up_status,
                                     UpdateStatus::Available(_) | UpdateStatus::Staged(_)
                                 );
-                                let btn_label: Option<&'static str> =
+                                let is_busy = matches!(
+                                    up_status,
+                                    UpdateStatus::Checking | UpdateStatus::Installing
+                                );
+                                let (btn_label, btn_primary) =
                                     if updater::requires_manual_download(&up_status) {
-                                        Some("Download ↗")
+                                        ("Download ↗", false)
                                     } else {
                                         match &up_status {
-                                            UpdateStatus::Checking | UpdateStatus::Installing => {
-                                                None
-                                            }
+                                            UpdateStatus::Checking => ("Checking…", false),
+                                            UpdateStatus::Installing => ("Installing…", false),
                                             UpdateStatus::Available(_) => {
                                                 if updater::can_self_update() {
-                                                    Some("Update")
+                                                    ("Update", true)
                                                 } else {
-                                                    Some("Download ↗")
+                                                    ("Download ↗", false)
                                                 }
                                             }
-                                            UpdateStatus::Downloading { .. } => Some("Cancel"),
-                                            UpdateStatus::Staged(_) => Some("Restart"),
-                                            UpdateStatus::Errored(_) => Some("Retry"),
-                                            _ => Some("Check"),
+                                            UpdateStatus::Downloading { .. } => ("Cancel", false),
+                                            UpdateStatus::Staged(_) => ("Restart", true),
+                                            UpdateStatus::Errored(_) => ("Retry", false),
+                                            _ => ("Check", false),
                                         }
                                     };
                                 div()
@@ -8158,15 +8387,13 @@ impl SkrivDesktopApp {
                                                     .child(summary),
                                             ),
                                     )
-                                    .when_some(btn_label, |row, label| {
-                                        let btn = Button::new("btn-update-action")
-                                            .xsmall()
-                                            .label(label)
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.trigger_update_action(cx);
-                                            }));
-                                        row.child(if is_ready { btn.primary() } else { btn })
-                                    })
+                                    .child(self.render_update_action_button(
+                                        "btn-update-action",
+                                        btn_label,
+                                        btn_primary,
+                                        is_busy,
+                                        cx,
+                                    ))
                             })
                             .child(div().w_full().h(px(1.)).bg(p.border_hairline))
                             // Auto update check toggle row
@@ -9063,26 +9290,54 @@ impl Render for SkrivDesktopApp {
                 .children(self.render_modal_overlay(cx))
                 .when_some(
                     if self.modal_stack.is_empty() && self.banner_message.is_none() {
-                        match self.updater.read(cx).status() {
+                        let up_ref = self.updater.read(cx);
+                        let avail_ver = up_ref.available().map(|r| r.version.to_string());
+                        match up_ref.status() {
                             UpdateStatus::Available(v)
                                 if self.dismissed_update_ver.as_deref()
                                     != Some(v.to_string().as_str()) =>
                             {
-                                Some((v.to_string(), false))
+                                Some((
+                                    Some(v.to_string()),
+                                    format!("Skriv v{v} available"),
+                                    if updater::can_self_update() {
+                                        Some(("Update", true, false))
+                                    } else {
+                                        Some(("Download ↗", false, false))
+                                    },
+                                    true,
+                                ))
                             }
+                            UpdateStatus::Downloading { downloaded, total } => {
+                                let label = match updater::progress_percent(*downloaded, *total) {
+                                    Some(pct) => format!("Downloading update… {pct}%"),
+                                    None => "Downloading update…".to_string(),
+                                };
+                                Some((avail_ver, label, Some(("Cancel", false, false)), false))
+                            }
+                            UpdateStatus::Installing => Some((
+                                avail_ver,
+                                "Verifying & installing…".to_string(),
+                                Some(("Installing…", false, true)),
+                                false,
+                            )),
                             UpdateStatus::Staged(v)
                                 if self.dismissed_update_ver.as_deref()
                                     != Some(v.to_string().as_str()) =>
                             {
-                                Some((v.to_string(), true))
+                                Some((
+                                    Some(v.to_string()),
+                                    format!("Skriv v{v} ready"),
+                                    Some(("Restart", true, false)),
+                                    true,
+                                ))
                             }
                             _ => None,
                         }
                     } else {
                         None
                     },
-                    |el, (ver, staged)| {
-                        let ver_dismiss = ver.clone();
+                    |el, (ver_opt, title, action, show_notes_and_dismiss)| {
                         el.child(
                             deferred(
                                 div()
@@ -9116,58 +9371,57 @@ impl Render for SkrivDesktopApp {
                                             .text_xs()
                                             .font_weight(FontWeight::MEDIUM)
                                             .text_color(p.fg_primary)
-                                            .child(if staged {
-                                                format!("Skriv v{ver} ready")
-                                            } else {
-                                                format!("Skriv v{ver} available")
-                                            }),
+                                            .child(title),
                                     )
-                                    .child(
-                                        Button::new("btn-toast-update")
-                                            .xsmall()
-                                            .primary()
-                                            .label(if staged {
-                                                "Restart"
-                                            } else if updater::can_self_update() {
-                                                "Update"
-                                            } else {
-                                                "Download ↗"
-                                            })
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.trigger_update_action(cx);
-                                            })),
-                                    )
-                                    .child(
-                                        div()
-                                            .id("btn-toast-update-notes")
-                                            .cursor_pointer()
-                                            .text_xs()
-                                            .text_color(p.fg_muted)
-                                            .hover(move |s| s.text_color(p.fg_primary))
-                                            .on_click(cx.listener(|this, ev: &ClickEvent, _, cx| {
-                                                if ev.standard_click() {
-                                                    this.open_update_release_page(cx);
-                                                }
-                                            }))
-                                            .child("Notes ↗"),
-                                    )
-                                    .child(
-                                        div()
-                                            .id("btn-toast-update-dismiss")
-                                            .cursor_pointer()
-                                            .size(px(20.))
-                                            .rounded(px(5.))
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .hover(move |s| s.bg(p.bg_surface_hover))
-                                            .on_click(cx.listener(move |this, _, _, cx| {
-                                                this.dismissed_update_ver =
-                                                    Some(ver_dismiss.clone());
-                                                cx.notify();
-                                            }))
-                                            .child(icons::x(12., p.fg_muted)),
-                                    ),
+                                    .when_some(action, |pill, (lbl, primary, disabled)| {
+                                        pill.child(self.render_update_action_button(
+                                            "btn-toast-update",
+                                            lbl,
+                                            primary,
+                                            disabled,
+                                            cx,
+                                        ))
+                                    })
+                                    .when(show_notes_and_dismiss, |pill| {
+                                        let ver_dismiss = ver_opt.clone();
+                                        pill.child(
+                                            div()
+                                                .id("btn-toast-update-notes")
+                                                .cursor_pointer()
+                                                .text_xs()
+                                                .text_color(p.fg_muted)
+                                                .hover(move |s| s.text_color(p.fg_primary))
+                                                .on_click(cx.listener(
+                                                    |this, ev: &ClickEvent, _, cx| {
+                                                        if ev.standard_click() {
+                                                            this.open_update_release_page(cx);
+                                                        }
+                                                    },
+                                                ))
+                                                .child("Notes ↗"),
+                                        )
+                                        .when_some(ver_dismiss, |pill, vd| {
+                                            pill.child(
+                                                div()
+                                                    .id("btn-toast-update-dismiss")
+                                                    .cursor_pointer()
+                                                    .size(px(20.))
+                                                    .rounded(px(5.))
+                                                    .flex()
+                                                    .items_center()
+                                                    .justify_center()
+                                                    .hover(move |s| s.bg(p.bg_surface_hover))
+                                                    .on_click(cx.listener(
+                                                        move |this, _, _, cx| {
+                                                            this.dismissed_update_ver =
+                                                                Some(vd.clone());
+                                                            cx.notify();
+                                                        },
+                                                    ))
+                                                    .child(icons::x(12., p.fg_muted)),
+                                            )
+                                        })
+                                    }),
                             )
                             .with_priority(LAYER_TOAST),
                         )
