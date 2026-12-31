@@ -56,7 +56,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.findByName("local") ?: signingConfigs.getByName("debug")
+            val releaseSigning = signingConfigs.findByName("local")
+            val requireProductionKey = System.getenv("CI") == "true" || project.hasProperty("strictReleaseSigning")
+            if (releaseSigning == null && requireProductionKey) {
+                error("Missing production release.keystore / skriv.keystore.password — refusing to fall back to debug signing in CI.")
+            }
+            signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
         }
     }
 

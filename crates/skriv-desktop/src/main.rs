@@ -7,6 +7,7 @@ mod app;
 mod icons;
 mod notifications;
 mod theme;
+mod updater;
 
 use std::path::PathBuf;
 use std::sync::Arc;
