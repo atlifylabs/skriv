@@ -665,7 +665,11 @@ impl SkrivDesktopEngine {
     }
 
     pub async fn mark_thread_read(&self, thread_id: i64, read_up_to_ms: i64) -> Result<()> {
-        self.inner.store.advance_thread_read(thread_id, read_up_to_ms)?;
+        if read_up_to_ms <= 0 {
+            self.inner.store.set_thread_unread(thread_id, true, now_ms())?;
+        } else {
+            self.inner.store.advance_thread_read(thread_id, read_up_to_ms)?;
+        }
         let _ = self.inner.events.send(DesktopEvent::DataChanged).await;
         if let Some(conn) = self.current_conn().await {
             let _ = send_rpc(

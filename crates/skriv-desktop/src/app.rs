@@ -3514,6 +3514,8 @@ impl SkrivDesktopApp {
         let is_pinned = t.pinned;
         let is_muted = t.muted;
         let is_archived = t.archived;
+        let is_unread = t.unread_count > 0;
+        let last_msg_ms = t.last_msg_ms;
 
         let row = div()
             .id(SharedString::from(format!("thr-{tid}")))
@@ -3571,6 +3573,71 @@ impl SkrivDesktopApp {
                             .flex_col()
                             .gap_0p5()
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .child(
+                                div()
+                                    .id(SharedString::from(format!("thr-unread-{tid}")))
+                                    .cursor_pointer()
+                                    .px_2p5()
+                                    .py_1p5()
+                                    .rounded(px(6.))
+                                    .hover(move |s| s.bg(p.bg_surface_hover))
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.thread_menu_id = None;
+                                        let now = skriv_sync::now_ms();
+                                        let next_unread = !is_unread;
+                                        let _ = this.engine.store().set_thread_unread(tid, next_unread, now);
+                                        if next_unread {
+                                            if this.selected_thread_id == Some(tid) {
+                                                this.selected_thread_id = None;
+                                            }
+                                            let engine = this.engine.clone();
+                                            this.rt.spawn(async move {
+                                                let _ = engine.mark_thread_read(tid, 0).await;
+                                            });
+                                        } else {
+                                            notifications::clear_thread(tid);
+                                            let engine = this.engine.clone();
+                                            let ts = last_msg_ms.max(now);
+                                            this.rt.spawn(async move {
+                                                let _ = engine.mark_thread_read(tid, ts).await;
+                                            });
+                                        }
+                                        this.reload_from_store(false, cx);
+                                        cx.notify();
+                                    }))
+                                    .child(
+                                        div()
+                                            .size(px(13.))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .child(
+                                                div()
+                                                    .size(px(8.))
+                                                    .rounded_full()
+                                                    .bg(if is_unread {
+                                                        gpui_kit::transparent_black()
+                                                    } else {
+                                                        p.accent_blue
+                                                    })
+                                                    .border_1()
+                                                    .border_color(if is_unread {
+                                                        p.fg_secondary
+                                                    } else {
+                                                        p.accent_blue
+                                                    }),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(p.fg_primary)
+                                            .child(if is_unread { "Mark read" } else { "Mark unread" }),
+                                    ),
+                            )
                             .child(
                                 div()
                                     .id(SharedString::from(format!("thr-pin-{tid}")))
@@ -3752,36 +3819,11 @@ impl SkrivDesktopApp {
                     )
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap_1p5()
                             .flex_shrink_0()
-                            .when(t.pinned, |el| {
-                                el.child(icons::pin(11., p.fg_muted).flex_shrink_0())
-                            })
-                            .when(t.muted, |el| {
-                                el.child(icons::bell_off(12., p.fg_muted).flex_shrink_0())
-                            })
-                            .when(t.unread_count == 1, |el| {
-                                el.child(
-                                    div().size(px(8.)).rounded_full().bg(if t.muted {
-                                        p.fg_muted
-                                    } else {
-                                        p.accent_blue
-                                    }),
-                                )
-                            })
-                            .child(
-                                div()
-                                    .w(self.sp(46.))
-                                    .flex()
-                                    .justify_end()
-                                    .flex_shrink_0()
-                                    .font_family(MONO_FONT_FAMILY)
-                                    .text_xs()
-                                    .text_color(p.fg_muted)
-                                    .child(format_short_time(t.last_msg_ms)),
-                            ),
+                            .font_family(MONO_FONT_FAMILY)
+                            .text_xs()
+                            .text_color(p.fg_muted)
+                            .child(format_short_time(t.last_msg_ms)),
                     ),
             )
             .child(
@@ -3793,6 +3835,8 @@ impl SkrivDesktopApp {
                     .gap_2()
                     .child(
                         div()
+                            .flex_1()
+                            .min_w_0()
                             .text_xs()
                             .text_color(if active_draft.is_some() || has_draft_atts {
                                 p.accent_blue
@@ -3809,21 +3853,42 @@ impl SkrivDesktopApp {
                             .truncate()
                             .child(snippet),
                     )
-                    .when(t.unread_count > 1, |el| {
+                    .when(t.muted || t.unread_count > 0, |el| {
                         el.child(
                             div()
-                                .min_w(self.sp(18.))
-                                .h(self.sp(16.))
-                                .px_1()
-                                .rounded(px(999.))
-                                .bg(if t.muted { p.fg_muted } else { p.accent_blue })
                                 .flex()
                                 .items_center()
-                                .justify_center()
-                                .text_size(rems(10. / 16.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgb(0xFFFFFF))
-                                .child(t.unread_count.to_string()),
+                                .gap_1p5()
+                                .flex_shrink_0()
+                                .when(t.muted, |r| {
+                                    r.child(icons::bell_off(12., p.fg_muted).flex_shrink_0())
+                                })
+                                .when(t.unread_count == 1, |r| {
+                                    r.child(
+                                        div().size(px(8.)).rounded_full().bg(if t.muted {
+                                            p.fg_muted
+                                        } else {
+                                            p.accent_blue
+                                        }),
+                                    )
+                                })
+                                .when(t.unread_count > 1, |r| {
+                                    r.child(
+                                        div()
+                                            .min_w(self.sp(18.))
+                                            .h(self.sp(16.))
+                                            .px_1()
+                                            .rounded(px(999.))
+                                            .bg(if t.muted { p.fg_muted } else { p.accent_blue })
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .text_size(rems(10. / 16.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(rgb(0xFFFFFF))
+                                            .child(t.unread_count.to_string()),
+                                    )
+                                }),
                         )
                     }),
             );
@@ -4593,6 +4658,108 @@ impl SkrivDesktopApp {
                                                         |_, _, cx| cx.stop_propagation(),
                                                     )
                                                     .on_scroll(|_, _, cx| cx.stop_propagation())
+                                                    .child(
+                                                        div()
+                                                            .id("hdr-act-unread")
+                                                            .track_focus(&self.focus_for(
+                                                                "hdr-act-unread",
+                                                                cx,
+                                                            ))
+                                                            .cursor_pointer()
+                                                            .px_2p5()
+                                                            .py_1p5()
+                                                            .rounded(px(6.))
+                                                            .border_1()
+                                                            .border_color(
+                                                                gpui_kit::transparent_black(),
+                                                            )
+                                                            .hover(move |s| {
+                                                                s.bg(p.bg_surface_hover)
+                                                            })
+                                                            .focus_visible(focus_ring(p))
+                                                            .flex()
+                                                            .items_center()
+                                                            .gap_2()
+                                                            .on_click(cx.listener(
+                                                                move |this, _, _, cx| {
+                                                                    this.hdr_actions_open = false;
+                                                                    let now = skriv_sync::now_ms();
+                                                                    let _ = this
+                                                                        .engine
+                                                                        .store()
+                                                                        .set_thread_unread(
+                                                                            tid, true, now,
+                                                                        );
+                                                                    this.selected_thread_id = None;
+                                                                    let engine =
+                                                                        this.engine.clone();
+                                                                    this.rt.spawn(async move {
+                                                                        let _ = engine
+                                                                            .mark_thread_read(
+                                                                                tid, 0,
+                                                                            )
+                                                                            .await;
+                                                                    });
+                                                                    this.reload_from_store(
+                                                                        false, cx,
+                                                                    );
+                                                                    cx.notify();
+                                                                },
+                                                            ))
+                                                            .on_key_down(cx.listener(
+                                                                move |this,
+                                                                      ev: &KeyDownEvent,
+                                                                      _,
+                                                                      cx| {
+                                                                    if is_activate_key(ev) {
+                                                                        this.hdr_actions_open =
+                                                                            false;
+                                                                        let now = skriv_sync::now_ms();
+                                                                        let _ = this
+                                                                            .engine
+                                                                            .store()
+                                                                            .set_thread_unread(
+                                                                                tid, true, now,
+                                                                            );
+                                                                        this.selected_thread_id =
+                                                                            None;
+                                                                        let engine =
+                                                                            this.engine.clone();
+                                                                        this.rt.spawn(async move {
+                                                                            let _ = engine
+                                                                                .mark_thread_read(
+                                                                                    tid, 0,
+                                                                                )
+                                                                                .await;
+                                                                        });
+                                                                        this.reload_from_store(
+                                                                            false, cx,
+                                                                        );
+                                                                        cx.notify();
+                                                                        cx.stop_propagation();
+                                                                    }
+                                                                },
+                                                            ))
+                                                            .child(
+                                                                div()
+                                                                    .size(px(13.))
+                                                                    .flex()
+                                                                    .items_center()
+                                                                    .justify_center()
+                                                                    .child(
+                                                                        div()
+                                                                            .size(px(8.))
+                                                                            .rounded_full()
+                                                                            .bg(p.accent_blue),
+                                                                    ),
+                                                            )
+                                                            .child(
+                                                                div()
+                                                                    .text_xs()
+                                                                    .text_color(p.fg_primary)
+                                                                    .child("Mark unread"),
+                                                            ),
+                                                    )
                                                     .child(
                                                         div()
                                                             .id("hdr-act-pin")

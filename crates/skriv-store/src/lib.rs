@@ -389,6 +389,30 @@ impl SkrivStore {
         Ok(n > 0)
     }
 
+    pub fn set_thread_unread(&self, thread_id: i64, unread: bool, now_ms: i64) -> Result<bool> {
+        let conn = self.conn.lock().unwrap();
+        let n = if unread {
+            conn.execute(
+                "UPDATE threads SET
+                    unread_count = MAX(unread_count, 1),
+                    read_up_to_ms = 0,
+                    updated_at_ms = MAX(updated_at_ms, ?2)
+                 WHERE id = ?1",
+                params![thread_id, now_ms],
+            )?
+        } else {
+            conn.execute(
+                "UPDATE threads SET
+                    unread_count = 0,
+                    read_up_to_ms = MAX(read_up_to_ms, MAX(last_msg_ms, ?2)),
+                    updated_at_ms = MAX(updated_at_ms, ?2)
+                 WHERE id = ?1",
+                params![thread_id, now_ms],
+            )?
+        };
+        Ok(n > 0)
+    }
+
     pub fn advance_thread_read(&self, thread_id: i64, read_up_to_ms: i64) -> Result<bool> {
         let conn = self.conn.lock().unwrap();
         let n = conn.execute(
@@ -914,7 +938,15 @@ impl SkrivStore {
                 thread_id,
                 read_up_to_ms,
             } => {
-                let _ = self.advance_thread_read(*thread_id, *read_up_to_ms)?;
+                if *read_up_to_ms <= 0 {
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis() as i64)
+                        .unwrap_or(0);
+                    let _ = self.set_thread_unread(*thread_id, true, now)?;
+                } else {
+                    let _ = self.advance_thread_read(*thread_id, *read_up_to_ms)?;
+                }
             }
             SyncEvent::ContactsSnapshot(contacts) => self.replace_contacts(contacts)?,
             SyncEvent::PhoneStatus(status) => {
@@ -1414,6 +1446,8 @@ fn upsert_thread_tx(conn: &Connection, t: &ThreadSummary) -> Result<()> {
             snippet = excluded.snippet,
             last_msg_ms = excluded.last_msg_ms,
             unread_count = CASE
+                WHEN excluded.unread_count > 0 AND excluded.read_up_to_ms = 0 AND excluded.updated_at_ms > threads.updated_at_ms THEN excluded.unread_count
+                WHEN threads.unread_count > 0 AND threads.read_up_to_ms = 0 AND threads.updated_at_ms > excluded.updated_at_ms THEN threads.unread_count
                 WHEN MAX(threads.read_up_to_ms, excluded.read_up_to_ms) >= excluded.last_msg_ms THEN 0
                 ELSE excluded.unread_count
             END,
@@ -1421,7 +1455,11 @@ fn upsert_thread_tx(conn: &Connection, t: &ThreadSummary) -> Result<()> {
             pinned = CASE WHEN excluded.updated_at_ms >= threads.updated_at_ms THEN excluded.pinned ELSE threads.pinned END,
             muted = CASE WHEN excluded.updated_at_ms >= threads.updated_at_ms THEN excluded.muted ELSE threads.muted END,
             archived = CASE WHEN excluded.updated_at_ms >= threads.updated_at_ms THEN excluded.archived ELSE threads.archived END,
-            read_up_to_ms = MAX(threads.read_up_to_ms, excluded.read_up_to_ms),
+            read_up_to_ms = CASE
+                WHEN excluded.unread_count > 0 AND excluded.read_up_to_ms = 0 AND excluded.updated_at_ms > threads.updated_at_ms THEN 0
+                WHEN threads.unread_count > 0 AND threads.read_up_to_ms = 0 AND threads.updated_at_ms > excluded.updated_at_ms THEN 0
+                ELSE MAX(threads.read_up_to_ms, excluded.read_up_to_ms)
+            END,
             updated_at_ms = MAX(threads.updated_at_ms, excluded.updated_at_ms)",
         params![
             t.id,
@@ -1931,5 +1969,55 @@ mod tests {
         assert_eq!(scoped[0].msg_id, "sms:25");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn manual_mark_unread_persists_across_snapshots_and_sync_events() {
+        let store = SkrivStore::open_in_memory().unwrap();
+        let read_thread = ThreadSummary {
+            id: 42,
+            recipients: vec!["+15551112222".into()],
+            display_name: "Devon".into(),
+            snippet: "Sounds good".into(),
+            last_msg_ms: 10_000,
+            unread_count: 0,
+            is_group: false,
+            pinned: false,
+            muted: false,
+            archived: false,
+            read_up_to_ms: 10_000,
+            updated_at_ms: 10_000,
+        };
+        store.upsert_thread(&read_thread).unwrap();
+
+        // Phone marks thread unread with a newer updated_at_ms -> Desktop honors unread_count = 1
+        let remote_unread = ThreadSummary {
+            unread_count: 1,
+            read_up_to_ms: 0,
+            updated_at_ms: 15_000,
+            ..read_thread.clone()
+        };
+        store.upsert_thread(&remote_unread).unwrap();
+        let got = &store.list_threads().unwrap()[0];
+        assert_eq!(got.unread_count, 1);
+        assert_eq!(got.read_up_to_ms, 0);
+
+        // Repeated identical snapshot preserves unread_count = 1
+        store.upsert_thread(&remote_unread).unwrap();
+        let got = &store.list_threads().unwrap()[0];
+        assert_eq!(got.unread_count, 1);
+
+        // Marking read clears unread_count
+        store.set_thread_unread(42, false, 16_000).unwrap();
+        let got = &store.list_threads().unwrap()[0];
+        assert_eq!(got.unread_count, 0);
+        assert!(got.read_up_to_ms >= 10_000);
+
+        // Desktop marks unread locally -> stale older read snapshot does not clobber it
+        store.set_thread_unread(42, true, 20_000).unwrap();
+        store.upsert_thread(&read_thread).unwrap();
+        let got = &store.list_threads().unwrap()[0];
+        assert_eq!(got.unread_count, 1);
+        assert_eq!(got.read_up_to_ms, 0);
     }
 }

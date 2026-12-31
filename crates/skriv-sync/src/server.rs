@@ -717,7 +717,11 @@ fn handle_rpc(shared: &Arc<SharedServer>, req: ClientRequest) -> ServerResponse 
             thread_id,
             read_up_to_ms,
         } => {
-            let _ = shared.store.advance_thread_read(thread_id, read_up_to_ms);
+            if read_up_to_ms <= 0 {
+                let _ = shared.store.set_thread_unread(thread_id, true, now_ms());
+            } else {
+                let _ = shared.store.advance_thread_read(thread_id, read_up_to_ms);
+            }
             match shared.bridge.mark_read(thread_id, read_up_to_ms) {
                 Ok(()) => {
                     if let Ok(item) = shared.store.append_change(

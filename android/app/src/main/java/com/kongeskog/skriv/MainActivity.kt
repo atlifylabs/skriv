@@ -60,6 +60,7 @@ import com.kongeskog.skriv.ui.UiContact
 import com.kongeskog.skriv.ui.UiDraftAttachment
 import com.kongeskog.skriv.ui.UiGalleryPhoto
 import com.kongeskog.skriv.ui.UiMessage
+import com.kongeskog.skriv.ui.UiMessageStatus
 import com.kongeskog.skriv.ui.UiReaction
 import com.kongeskog.skriv.ui.UiSettings
 import com.kongeskog.skriv.ui.UiThread
@@ -370,6 +371,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val threadMessageCache = remember { LruCache<Long, List<UiMessage>>(24) }
+                    val optimisticBlobs = remember { java.util.concurrent.ConcurrentHashMap<String, ByteArray>() }
 
                     LaunchedEffect(activeThreadId, refreshTick) {
                         if (activeThreadId != null) {
@@ -490,6 +492,11 @@ class MainActivity : ComponentActivity() {
                                     onBack = { pop() },
                                     onToggleRead = {
                                         val isUnread = thread.unreadCount > 0
+                                        val nextUnread = if (isUnread) 0 else 1
+                                        // Optimistically update list on Frame 0 so unread circle snaps in immediately
+                                        threads = threads.map {
+                                            if (it.id == thread.id) it.copy(unreadCount = nextUnread) else it
+                                        }
                                         Thread {
                                             if (isUnread) {
                                                 repo.markThreadRead(thread.id)
@@ -627,26 +634,79 @@ class MainActivity : ComponentActivity() {
                                     SkrivSyncService.removeDraftAttachment(thread.id, attId)
                                 },
                                 onOpenDraftPhoto = { att -> push(Route.DraftPhoto(att)) },
-                                loadAttachmentBytes = { partId -> repo.readMmsPartBytes(partId) },
+                                loadAttachmentBytes = { partId ->
+                                    if (partId.startsWith("opt:")) {
+                                        optimisticBlobs[partId]
+                                    } else {
+                                        repo.readMmsPartBytes(partId)
+                                    }
+                                },
                                 onBack = { pop() },
                                 onOpenDetails = { push(Route.Details(thread.id)) },
                                 onCall = { phone -> dialNumber(phone) },
                                 onPickPhoto = { launchPhotoPicker(thread.id) },
                                 onSend = { text ->
                                     val stagedSnapshot = staged.toList()
+                                    val nowMs = System.currentTimeMillis()
+                                    // Snapshot staged attachment bytes before clearing draft so optimistic
+                                    // bubble renders photos on Frame 0 and background MMS send keeps the bytes.
+                                    val resolvedAtts = stagedSnapshot.mapNotNull { st ->
+                                        SkrivSyncService.readDraftAttachment(st.id)?.let { st to it }
+                                    }
+                                    val optimisticUiAtts = resolvedAtts.mapIndexed { idx, (st, blob) ->
+                                        val optId = "opt:$nowMs:$idx"
+                                        optimisticBlobs[optId] = blob.data
+                                        UiAttachment(optId, st.mimeType, st.filename, st.sizeBytes)
+                                    }
+                                    val pendingMsg = UiMessage(
+                                        id = "pending:$nowMs",
+                                        threadId = thread.id,
+                                        sender = "",
+                                        senderName = null,
+                                        body = text,
+                                        timeLabel = PhoneUtils.formatClock(nowMs),
+                                        dateLabel = PhoneUtils.formatDateHeader(nowMs),
+                                        timestampMs = nowMs,
+                                        incoming = false,
+                                        isMms = optimisticUiAtts.isNotEmpty() || thread.recipients.size > 1,
+                                        status = UiMessageStatus.Sending,
+                                        attachments = optimisticUiAtts,
+                                    )
+                                    val updatedList = shownMessages + pendingMsg
+                                    activeMessages = updatedList
+                                    activeMessagesThreadId = thread.id
+                                    threadMessageCache.put(thread.id, updatedList)
+                                    val previewSnippet = when {
+                                        text.isNotBlank() -> text
+                                        optimisticUiAtts.any { it.mimeType.startsWith("image/") } -> "Photo"
+                                        optimisticUiAtts.isNotEmpty() -> "Attachment"
+                                        else -> thread.snippet
+                                    }
+                                    threads = threads.map {
+                                        if (it.id == thread.id) {
+                                            it.copy(
+                                                snippet = previewSnippet,
+                                                timeLabel = PhoneUtils.formatShortTime(nowMs),
+                                                lastMsgMs = nowMs,
+                                                unreadCount = 0,
+                                            )
+                                        } else {
+                                            it
+                                        }
+                                    }
+                                    SkrivSyncService.clearLocalDraft(thread.id)
+
+                                    val sendAtts = resolvedAtts.map { it.second }
                                     Thread {
                                         runCatching {
-                                            val atts = stagedSnapshot.mapNotNull {
-                                                SkrivSyncService.readDraftAttachment(it.id)
-                                            }
-                                            SkrivSyncService.clearLocalDraft(thread.id)
-                                            if (atts.isNotEmpty() || thread.recipients.size > 1) {
-                                                repo.sendMms(thread.recipients, text, atts, selectedSimId)
+                                            if (sendAtts.isNotEmpty() || thread.recipients.size > 1) {
+                                                repo.sendMms(thread.recipients, text, sendAtts, selectedSimId)
                                             } else {
                                                 repo.sendSms(thread.recipients, text, selectedSimId)
                                             }
                                             SkrivSyncService.notifyTelephonyChanged()
                                         }
+                                        optimisticUiAtts.forEach { optimisticBlobs.remove(it.partId) }
                                     }.start()
                                 },
                                 onOpenPhoto = { att ->

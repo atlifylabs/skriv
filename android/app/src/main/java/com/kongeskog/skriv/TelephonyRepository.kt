@@ -222,7 +222,9 @@ class TelephonyRepository(
                         .ifEmpty { listOf("Unknown") }
                     val isGroup = addresses.size > 1
                     val title = addresses.joinToString(", ") { resolveDisplayName(it, contacts) }
-                    val unread = if (isRead) 0 else countUnreadInThread(threadId)
+                    val telephonyUnread = if (isRead) 0 else countUnreadInThread(threadId)
+                    val manualUnread = prefs.getBoolean("t_unread_$threadId", false)
+                    val unread = maxOf(telephonyUnread, if (manualUnread) 1 else 0)
                     val flags = getLocalFlags(threadId)
                     out.add(
                         UiThread(
@@ -1002,6 +1004,10 @@ class TelephonyRepository(
     // --- Mutations ---
 
     fun markThreadRead(threadId: Long): Boolean {
+        prefs.edit()
+            .remove("t_unread_$threadId")
+            .putLong("t_upd_$threadId", System.currentTimeMillis())
+            .apply()
         val vals = ContentValues().apply {
             put("read", 1)
             put("seen", 1)
@@ -1015,13 +1021,18 @@ class TelephonyRepository(
     }
 
     fun markThreadUnread(threadId: Long): Boolean {
+        prefs.edit()
+            .putBoolean("t_unread_$threadId", true)
+            .putLong("t_upd_$threadId", System.currentTimeMillis())
+            .apply()
         val vals = ContentValues().apply { put("read", 0) }
         var updated = false
+        // Prefer marking the latest INCOMING SMS/MMS unread so Android's threads.read trigger flips to 0 too.
         runCatching {
             cr.query(
                 Telephony.Sms.CONTENT_URI,
                 arrayOf("_id"),
-                "thread_id = ?",
+                "thread_id = ? AND type = ${Telephony.Sms.MESSAGE_TYPE_INBOX}",
                 arrayOf(threadId.toString()),
                 "date DESC LIMIT 1",
             )?.use { c ->
@@ -1036,7 +1047,7 @@ class TelephonyRepository(
                 cr.query(
                     Telephony.Mms.CONTENT_URI,
                     arrayOf("_id"),
-                    "thread_id = ?",
+                    "thread_id = ? AND msg_box = ${Telephony.Mms.MESSAGE_BOX_INBOX}",
                     arrayOf(threadId.toString()),
                     "date DESC LIMIT 1",
                 )?.use { c ->
@@ -1047,7 +1058,7 @@ class TelephonyRepository(
                 }
             }
         }
-        return updated
+        return true
     }
 
     fun savePhotoToPictures(partId: String, mimeType: String, filename: String?): Boolean {
@@ -1242,7 +1253,8 @@ class TelephonyRepository(
         for ((index, t) in threads.take(150).withIndex()) {
             if (ffiMessages.size >= maxTotalMessages) break
             val perThreadLimit = if (index < 30) 400 else 150
-            for (m in loadMessages(t.id, limit = perThreadLimit)) {
+            val singleRecip = if (!t.isGroup) t.recipients.firstOrNull() else null
+            for (m in loadMessages(t.id, limit = perThreadLimit, isGroupHint = t.isGroup, singleRecipientHint = singleRecip)) {
                 ffiMessages.add(m.toFfi())
                 if (ffiMessages.size >= maxTotalMessages) break
             }

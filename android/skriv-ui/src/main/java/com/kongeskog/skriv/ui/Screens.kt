@@ -154,40 +154,11 @@ fun ConversationListScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(Modifier.width(8.dp))
-                            if (thread.pinned) {
-                                Icon(
-                                    SkrivIcons.Pin,
-                                    "Pinned",
-                                    Modifier.padding(end = 6.dp).size(15.dp),
-                                    tint = Color.Black,
-                                )
-                            }
-                            if (thread.muted) {
-                                Icon(
-                                    SkrivIcons.Mute,
-                                    "Muted",
-                                    Modifier.padding(end = 6.dp).size(16.dp),
-                                    tint = Color.Black,
-                                )
-                            }
-                            if (unread) {
-                                Box(
-                                    Modifier
-                                        .padding(end = 6.dp)
-                                        .size(10.dp)
-                                        .background(Color.Black, CircleShape),
-                                )
-                            }
-                            Box(
-                                Modifier.width(56.dp),
-                                contentAlignment = Alignment.CenterEnd,
-                            ) {
-                                TextMMD(
-                                    thread.timeLabel,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                )
-                            }
+                            TextMMD(
+                                thread.timeLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                            )
                         }
                         val draftText = drafts[thread.id]?.trim().orEmpty()
                         val draftAtts = draftAttachments[thread.id].orEmpty()
@@ -197,28 +168,55 @@ fun ConversationListScreen(
                             draftAtts.size > 1 -> "${draftAtts.size} attachments"
                             else -> null
                         }
-                        if (draftSummary != null) {
-                            TextMMD(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                                        append("Draft: ")
+                        if (draftSummary != null || thread.snippet.isNotBlank() || thread.muted || unread) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                when {
+                                    draftSummary != null -> TextMMD(
+                                        text = buildAnnotatedString {
+                                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                                append("Draft: ")
+                                            }
+                                            withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                                                append(draftSummary)
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    thread.snippet.isNotBlank() -> TextMMD(
+                                        thread.snippet,
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    else -> Spacer(Modifier.weight(1f))
+                                }
+                                if (thread.muted || unread) {
+                                    Spacer(Modifier.width(8.dp))
+                                    if (thread.muted) {
+                                        Icon(
+                                            SkrivIcons.Mute,
+                                            "Muted",
+                                            Modifier.padding(end = if (unread) 6.dp else 0.dp).size(16.dp),
+                                            tint = Color.Black,
+                                        )
                                     }
-                                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
-                                        append(draftSummary)
+                                    if (unread) {
+                                        Box(
+                                            Modifier
+                                                .size(10.dp)
+                                                .background(Color.Black, CircleShape),
+                                        )
                                     }
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        } else if (thread.snippet.isNotBlank()) {
-                            TextMMD(
-                                thread.snippet,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                                }
+                            }
                         }
                     }
                     // Pinned conversations come first; a 1dp solid rule closes them off from the rest.
@@ -775,10 +773,10 @@ private fun StillComposer(
 
     val send = {
         if (draft.isNotBlank() || hasAttachment) {
-            onSend(draft.trim())
+            val payload = draft.trim()
             draft = ""
-            onDraftChange("")
             justOpened = false
+            onSend(payload)
         }
     }
 

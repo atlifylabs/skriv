@@ -163,7 +163,11 @@ class SkrivSyncService : Service() {
                     }
 
                     override fun onMarkRead(threadId: Long, readUpToMs: Long): Boolean {
-                        val ok = SkrivApp.instance.repo.markThreadRead(threadId)
+                        val ok = if (readUpToMs <= 0L) {
+                            SkrivApp.instance.repo.markThreadUnread(threadId)
+                        } else {
+                            SkrivApp.instance.repo.markThreadRead(threadId)
+                        }
                         uiRefreshTick.value += 1
                         return ok
                     }
