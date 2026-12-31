@@ -29,6 +29,7 @@ const META_PHONE_NAME: &str = "paired_phone_name";
 const META_MY_NUMBER: &str = "paired_my_number";
 const META_LAST_SEQ: &str = "sync_last_seq";
 const META_DIRECT_ONLY: &str = "direct_only";
+const META_CUSTOM_RELAY: &str = "custom_relay_url";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConnectionState {
@@ -85,6 +86,7 @@ struct ClientInner {
     router: Mutex<Router>,
     use_n0_preset: bool,
     direct_only: AtomicBool,
+    custom_relay: std::sync::RwLock<String>,
     store: SkrivStore,
     events: Sender<DesktopEvent>,
     active_conn: Mutex<Option<Connection>>,
@@ -186,9 +188,11 @@ async fn bind_desktop_endpoint(
     store: &SkrivStore,
     use_n0_preset: bool,
     direct_only: bool,
+    custom_relay: &str,
 ) -> Result<Endpoint> {
     let sk = load_or_create_secret_key(store.data_dir())?;
     let transport = desktop_transport_config();
+    let custom_opt = (!custom_relay.trim().is_empty()).then_some(custom_relay.trim());
     let ep = if use_n0_preset && direct_only {
         Endpoint::builder(presets::N0DisableRelay)
             .secret_key(sk)
@@ -198,7 +202,7 @@ async fn bind_desktop_endpoint(
             .context("bind desktop iroh N0DisableRelay endpoint")?
     } else if use_n0_preset {
         Endpoint::builder(presets::N0)
-            .relay_mode(crate::atlify_relay_mode())
+            .relay_mode(crate::atlify_relay_mode_with_override(custom_opt))
             .secret_key(sk)
             .transport_config(transport)
             .bind()
@@ -226,7 +230,13 @@ impl SkrivDesktopEngine {
             .ok()
             .flatten()
             .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
-        let endpoint = bind_desktop_endpoint(&store, use_n0_preset, direct_only).await?;
+        let custom_relay = store
+            .get_meta(META_CUSTOM_RELAY)
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let endpoint =
+            bind_desktop_endpoint(&store, use_n0_preset, direct_only, &custom_relay).await?;
         let endpoint_id = endpoint.id().to_string();
 
         let reverse_pair = Arc::new(std::sync::Mutex::new(None));
@@ -251,6 +261,7 @@ impl SkrivDesktopEngine {
             router: Mutex::new(router),
             use_n0_preset,
             direct_only: AtomicBool::new(direct_only),
+            custom_relay: std::sync::RwLock::new(custom_relay),
             store,
             events,
             active_conn: Mutex::new(None),
@@ -273,15 +284,24 @@ impl SkrivDesktopEngine {
         self.inner.direct_only.load(Ordering::Relaxed)
     }
 
-    /// Live-toggle Local / Direct-only mode (disables all Iroh relays immediately without restarting).
-    pub async fn set_direct_only(&self, enabled: bool) -> Result<()> {
+    pub fn custom_relay(&self) -> String {
         self.inner
-            .store
-            .set_meta(META_DIRECT_ONLY, if enabled { "1" } else { "0" })?;
-        self.inner.direct_only.store(enabled, Ordering::SeqCst);
+            .custom_relay
+            .read()
+            .map(|s| s.clone())
+            .unwrap_or_default()
+    }
 
-        let new_ep =
-            bind_desktop_endpoint(&self.inner.store, self.inner.use_n0_preset, enabled).await?;
+    async fn rebind_endpoint(&self) -> Result<()> {
+        let direct_only = self.is_direct_only();
+        let custom_relay = self.custom_relay();
+        let new_ep = bind_desktop_endpoint(
+            &self.inner.store,
+            self.inner.use_n0_preset,
+            direct_only,
+            &custom_relay,
+        )
+        .await?;
         let new_router = Router::builder(new_ep.clone())
             .accept(
                 REVERSE_PAIR_ALPN,
@@ -308,6 +328,27 @@ impl SkrivDesktopEngine {
         self.inner.show_connecting.store(true, Ordering::SeqCst);
         self.inner.wake.notify_one();
         Ok(())
+    }
+
+    /// Live-toggle Local / Direct-only mode (disables all Iroh relays immediately without restarting).
+    pub async fn set_direct_only(&self, enabled: bool) -> Result<()> {
+        self.inner
+            .store
+            .set_meta(META_DIRECT_ONLY, if enabled { "1" } else { "0" })?;
+        self.inner.direct_only.store(enabled, Ordering::SeqCst);
+        self.rebind_endpoint().await
+    }
+
+    /// Persist a custom comma-separated relay URL override (or empty string to restore defaults)
+    /// and rebind the Iroh endpoint live without restarting.
+    pub async fn set_custom_relay(&self, raw: &str) -> Result<()> {
+        let cleaned = raw.trim();
+        crate::parse_custom_relay_urls(cleaned).map_err(|e| anyhow::anyhow!(e))?;
+        self.inner.store.set_meta(META_CUSTOM_RELAY, cleaned)?;
+        if let Ok(mut guard) = self.inner.custom_relay.write() {
+            *guard = cleaned.to_string();
+        }
+        self.rebind_endpoint().await
     }
 
     /// Generate a QR pairing ticket on the desktop so the Kompakt can simply scan the screen!
