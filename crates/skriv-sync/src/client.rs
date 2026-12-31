@@ -1094,15 +1094,17 @@ async fn sync_loop(inner: Arc<ClientInner>) {
             .map(|s| s.clone())
             .unwrap_or_default();
         let custom_opt = (!custom_relay.trim().is_empty()).then_some(custom_relay.trim());
-        let mut dial_addr = addr;
+        let mut dial_addr = prune_stale_cached_addr(&inner.store, addr, custom_opt);
 
-        // Seed the phone's fixed LAN port (47921) alongside any previously seen IP addresses
+        // Seed the phone's fixed LAN port (47921) alongside any previously seen LAN IP
         // so phones upgraded from older ephemeral-port builds reconnect immediately on Wi-Fi.
         let fixed_lan_hints: Vec<TransportAddr> = dial_addr
             .addrs
             .iter()
             .filter_map(|a| match a {
-                TransportAddr::Ip(sock) if sock.port() != crate::server::DEFAULT_LAN_PORT => {
+                TransportAddr::Ip(sock)
+                    if is_private_ipv4(sock) && sock.port() != crate::server::DEFAULT_LAN_PORT =>
+                {
                     Some(TransportAddr::Ip(std::net::SocketAddr::new(
                         sock.ip(),
                         crate::server::DEFAULT_LAN_PORT,
@@ -1147,11 +1149,39 @@ async fn sync_loop(inner: Arc<ClientInner>) {
         }
 
         let ep = inner.endpoint.lock().await.clone();
-        let conn_res = tokio::time::timeout(
-            Duration::from_secs(if direct_only { 8 } else { 15 }),
+        if !direct_only && inner.use_n0_preset {
+            // Wait briefly for the local endpoint to establish its home relay socket
+            // before dialing so startup doesn't waste attempt 1 while relay auth is in flight.
+            let _ = tokio::time::timeout(Duration::from_secs(4), ep.online()).await;
+        }
+
+        let can_pkarr_fallback = !direct_only
+            && inner.use_n0_preset
+            && !currently_offline
+            && !dial_addr.addrs.is_empty();
+        let first_timeout = if direct_only {
+            8
+        } else if can_pkarr_fallback {
+            6
+        } else {
+            15
+        };
+        let dial_id = dial_addr.id;
+        let mut conn_res = tokio::time::timeout(
+            Duration::from_secs(first_timeout),
             ep.connect(dial_addr, POST_ALPN),
         )
         .await;
+
+        // If the cached relay/LAN hint didn't answer on startup, transparently retry once
+        // via bare EndpointId (Pkarr/DNS lookup) before ever flashing "Offline".
+        if can_pkarr_fallback && !matches!(conn_res, Ok(Ok(_))) {
+            conn_res = tokio::time::timeout(
+                Duration::from_secs(10),
+                ep.connect(EndpointAddr::new(dial_id), POST_ALPN),
+            )
+            .await;
+        }
 
         match conn_res {
             Ok(Ok(conn)) => {
@@ -1554,6 +1584,85 @@ async fn send_rpc(conn: &Connection, req: &ClientRequest) -> Result<ServerRespon
     Ok(resp)
 }
 
+fn is_private_ipv4(sock: &std::net::SocketAddr) -> bool {
+    match sock.ip() {
+        std::net::IpAddr::V4(v4) => v4.is_private() || v4.is_link_local() || v4.is_loopback(),
+        std::net::IpAddr::V6(v6) => v6.is_loopback(),
+    }
+}
+
+/// Keeps `paired_phone_addr` lean: at most one active relay + one recent private LAN IP,
+/// pruning old cellular/ephemeral IP:port entries that otherwise bloat startup dials.
+fn prune_stale_cached_addr(
+    store: &SkrivStore,
+    mut addr: EndpointAddr,
+    custom_relay: Option<&str>,
+) -> EndpointAddr {
+    let orig_len = addr.addrs.len();
+    let ip_count = addr
+        .addrs
+        .iter()
+        .filter(|a| matches!(a, TransportAddr::Ip(_)))
+        .count();
+    let active_relays = crate::configured_relay_urls(custom_relay);
+
+    let mut needs_prune = ip_count > 2;
+    if let Some(ref relays) = active_relays {
+        if addr
+            .addrs
+            .iter()
+            .any(|a| matches!(a, TransportAddr::Relay(r) if !relays.contains(r)))
+        {
+            needs_prune = true;
+        }
+    }
+    if !needs_prune {
+        return addr;
+    }
+
+    let kept_relay = addr.addrs.iter().find_map(|a| match a {
+        TransportAddr::Relay(r) => match &active_relays {
+            Some(relays) if !relays.contains(r) => None,
+            _ => Some(TransportAddr::Relay(r.clone())),
+        },
+        _ => None,
+    });
+    // Prefer a private LAN IPv4 already on DEFAULT_LAN_PORT, else normalize one private IPv4.
+    let kept_lan_ip = addr
+        .addrs
+        .iter()
+        .find_map(|a| match a {
+            TransportAddr::Ip(s)
+                if is_private_ipv4(s) && s.port() == crate::server::DEFAULT_LAN_PORT =>
+            {
+                Some(TransportAddr::Ip(*s))
+            }
+            _ => None,
+        })
+        .or_else(|| {
+            addr.addrs.iter().find_map(|a| match a {
+                TransportAddr::Ip(s) if is_private_ipv4(s) => Some(TransportAddr::Ip(
+                    std::net::SocketAddr::new(s.ip(), crate::server::DEFAULT_LAN_PORT),
+                )),
+                _ => None,
+            })
+        });
+
+    addr.addrs.clear();
+    if let Some(r) = kept_relay {
+        addr.addrs.insert(r);
+    }
+    if let Some(ip) = kept_lan_ip {
+        addr.addrs.insert(ip);
+    }
+    if addr.addrs.len() != orig_len {
+        if let Ok(updated) = serde_json::to_string(&addr) {
+            let _ = store.set_meta(META_PAIRED_ADDR, &updated);
+        }
+    }
+    addr
+}
+
 fn remember_active_path(store: &SkrivStore, conn: &Connection, custom_relay: Option<&str>) {
     let paths = conn.paths();
     let Some(sel) = paths.iter().find(|p| p.is_selected()) else {
@@ -1566,18 +1675,39 @@ fn remember_active_path(store: &SkrivStore, conn: &Connection, custom_relay: Opt
     let Ok(mut addr) = serde_json::from_str::<EndpointAddr>(&raw) else {
         return;
     };
-    let mut changed = addr.addrs.insert(remote);
+    let before = addr.addrs.clone();
+
+    match &remote {
+        TransportAddr::Ip(live_ip) => {
+            // Replace stale cached IPs with only this single live IP while preserving valid relay(s).
+            addr.addrs.retain(|a| !matches!(a, TransportAddr::Ip(_)));
+            addr.addrs.insert(TransportAddr::Ip(*live_ip));
+        }
+        TransportAddr::Relay(live_relay) => {
+            // Keep this single live relay plus at most one private LAN IP.
+            let kept_lan = addr.addrs.iter().find_map(|a| match a {
+                TransportAddr::Ip(s) if is_private_ipv4(s) => Some(*s),
+                _ => None,
+            });
+            addr.addrs.clear();
+            addr.addrs.insert(TransportAddr::Relay(live_relay.clone()));
+            if let Some(ip) = kept_lan {
+                addr.addrs.insert(TransportAddr::Ip(ip));
+            }
+        }
+        _ => {
+            addr.addrs.insert(remote);
+        }
+    }
+
     if let Some(active_relays) = crate::configured_relay_urls(custom_relay) {
-        let before = addr.addrs.len();
         addr.addrs.retain(|a| match a {
             TransportAddr::Relay(r) => active_relays.contains(r),
             _ => true,
         });
-        if addr.addrs.len() != before {
-            changed = true;
-        }
     }
-    if changed {
+
+    if addr.addrs != before {
         if let Ok(updated) = serde_json::to_string(&addr) {
             let _ = store.set_meta(META_PAIRED_ADDR, &updated);
         }
