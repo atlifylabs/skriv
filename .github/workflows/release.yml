@@ -120,7 +120,7 @@ jobs:
             echo "ERROR: SKRIV_KEYSTORE_B64 and SKRIV_KEYSTORE_PASSWORD are required for release APKs." >&2
             exit 1
           fi
-          RUSTFLAGS="--remap-path-prefix=$HOME=/build" (cd crates/skriv-ffi && boltffi pack android --release)
+          (export RUSTFLAGS="--remap-path-prefix=$HOME=/build"; cd crates/skriv-ffi && boltffi pack android --release)
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           printf '%s' "$SKRIV_KEYSTORE_B64" | base64 -d > android/release.keystore
           echo "skriv.keystore.password=$SKRIV_KEYSTORE_PASSWORD" >> android/local.properties
