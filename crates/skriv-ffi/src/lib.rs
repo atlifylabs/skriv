@@ -13,7 +13,7 @@ use skriv_proto::{
     ThreadFlags, ThreadSummary,
 };
 use skriv_store::SkrivStore;
-use skriv_sync::{PhoneBridge, SkrivSyncServer, ServerConfig};
+use skriv_sync::{PhoneBridge, ServerConfig, SkrivSyncServer};
 use tokio::runtime::Runtime;
 
 boltffi::scaffolding!();
@@ -238,12 +238,7 @@ pub trait FfiPhoneCallback: Send + Sync {
     fn on_request_resync(&self);
     fn on_peers_changed(&self);
     fn on_connection_changed(&self, connected_count: i32);
-    fn on_draft_changed(
-        &self,
-        thread_id: i64,
-        text: String,
-        attachments: Vec<FfiDraftAttachment>,
-    );
+    fn on_draft_changed(&self, thread_id: i64, text: String, attachments: Vec<FfiDraftAttachment>);
 }
 
 struct BridgeAdapter(Arc<dyn FfiPhoneCallback>);
@@ -298,7 +293,10 @@ impl PhoneBridge for BridgeAdapter {
         }
     }
 
-    fn get_attachment(&self, part_id: &str) -> anyhow::Result<Option<(String, Option<String>, Vec<u8>)>> {
+    fn get_attachment(
+        &self,
+        part_id: &str,
+    ) -> anyhow::Result<Option<(String, Option<String>, Vec<u8>)>> {
         let r = self.0.on_get_attachment(part_id.to_string());
         if r.found {
             Ok(Some((r.mime_type, r.filename, r.data)))
@@ -768,16 +766,20 @@ impl SkrivNode {
         Ok(())
     }
 
-    pub fn get_thread_flags(&self, thread_id: i64) -> Result<Option<FfiThreadFlags>, SkrivFfiError> {
+    pub fn get_thread_flags(
+        &self,
+        thread_id: i64,
+    ) -> Result<Option<FfiThreadFlags>, SkrivFfiError> {
         let threads = self.store.list_threads().map_err(ffi_err)?;
-        Ok(threads.into_iter().find(|t| t.id == thread_id).map(|t| {
-            FfiThreadFlags {
+        Ok(threads
+            .into_iter()
+            .find(|t| t.id == thread_id)
+            .map(|t| FfiThreadFlags {
                 pinned: t.pinned,
                 muted: t.muted,
                 archived: t.archived,
                 updated_at_ms: t.updated_at_ms,
-            }
-        }))
+            }))
     }
 
     /// Apply a local phone draft edit into the thread's Loro CRDT and stream the update to paired desktops.

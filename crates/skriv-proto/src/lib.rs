@@ -175,12 +175,8 @@ pub struct ReversePairRequest {
 /// Response sent by desktop -> phone over `REVERSE_PAIR_ALPN`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReversePairResponse {
-    Accepted {
-        device_name: String,
-    },
-    Rejected {
-        reason: String,
-    },
+    Accepted { device_name: String },
+    Rejected { reason: String },
 }
 
 /// First frame on any `POST_ALPN` bidirectional stream determines the stream's role.
@@ -208,10 +204,7 @@ pub enum ClientRequest {
     /// Advance thread read watermark monotonically.
     MarkThreadRead { thread_id: i64, read_up_to_ms: i64 },
     /// LWW update for pin / mute / archive flags.
-    UpdateThreadFlags {
-        thread_id: i64,
-        flags: ThreadFlags,
-    },
+    UpdateThreadFlags { thread_id: i64, flags: ThreadFlags },
     /// Delete a single message on the phone.
     DeleteMessage { msg_id: String },
     /// Delete an entire conversation on the phone.
@@ -219,10 +212,7 @@ pub enum ClientRequest {
     /// Ask the phone to reconcile Telephony DB and emit fresh state.
     RequestFullResync,
     /// Exchange a Loro CRDT draft update (or snapshot) for a thread; phone merges and returns merged snapshot.
-    SyncDraft {
-        thread_id: i64,
-        update: Vec<u8>,
-    },
+    SyncDraft { thread_id: i64, update: Vec<u8> },
     /// Upload a staged draft attachment's bytes (e.g. pasted image on desktop) to the phone.
     UploadDraftAttachment {
         id: String,

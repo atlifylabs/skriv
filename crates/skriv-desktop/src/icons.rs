@@ -4,10 +4,7 @@ use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 fn make_icon(svg: &'static [u8], px_size: f32, color: Hsla) -> Icon {
-    Icon::empty()
-        .data(svg)
-        .size(px(px_size))
-        .text_color(color)
+    Icon::empty().data(svg).size(px(px_size)).text_color(color)
 }
 
 const PLUS_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>"#;

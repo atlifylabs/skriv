@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
+use rusqlite::{Connection, OptionalExtension, params};
 use skriv_proto::{
     AttachmentMeta, ChangeItem, Contact, DraftAttachmentMeta, DraftSnapshot, Message,
     MessageStatus, PhoneStatus, SyncEvent, ThreadFlags, ThreadSummary,
 };
-use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::draft_crdt::DraftCrdtState;
 
@@ -872,7 +872,11 @@ impl SkrivStore {
                             "SELECT id, timestamp_ms, client_msg_id FROM messages WHERE thread_id = ?1",
                         )?;
                         let rows = stmt.query_map([tid], |r| {
-                            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<String>>(2)?))
+                            Ok((
+                                r.get::<_, String>(0)?,
+                                r.get::<_, i64>(1)?,
+                                r.get::<_, Option<String>>(2)?,
+                            ))
                         })?;
                         rows.collect::<std::result::Result<Vec<_>, _>>()?
                     };
@@ -1720,7 +1724,10 @@ mod tests {
         let desktop = SkrivStore::open_in_memory().unwrap();
 
         // Both start from the same synced draft
-        let (init_upd, init_txt) = phone.apply_local_draft(42, "Hello world", 100).unwrap().unwrap();
+        let (init_upd, init_txt) = phone
+            .apply_local_draft(42, "Hello world", 100)
+            .unwrap()
+            .unwrap();
         assert_eq!(init_txt, "Hello world");
         let (_, d_txt, _, changed) = desktop.merge_remote_draft(42, &init_upd, 101).unwrap();
         assert!(changed);
@@ -1764,8 +1771,12 @@ mod tests {
 
         // Sending clears BOTH text and staged attachments via CRDT op
         let clear_upd = desktop.clear_local_draft(42, 400).unwrap().unwrap();
-        assert_eq!(desktop.get_draft_state(42).unwrap(), (String::new(), vec![]));
-        let (_, p_cleared, p_cleared_atts, _) = phone.merge_remote_draft(42, &clear_upd, 401).unwrap();
+        assert_eq!(
+            desktop.get_draft_state(42).unwrap(),
+            (String::new(), vec![])
+        );
+        let (_, p_cleared, p_cleared_atts, _) =
+            phone.merge_remote_draft(42, &clear_upd, 401).unwrap();
         assert_eq!(p_cleared, "");
         assert!(p_cleared_atts.is_empty());
     }
@@ -1812,7 +1823,9 @@ mod tests {
         assert_eq!(msgs[0].id, "mms:101");
         assert_eq!(msgs[0].attachments.len(), 1);
         assert_eq!(
-            store.get_cached_attachment(&msgs[0].attachments[0].part_id).unwrap(),
+            store
+                .get_cached_attachment(&msgs[0].attachments[0].part_id)
+                .unwrap(),
             Some(img_path.clone())
         );
 
@@ -1944,7 +1957,9 @@ mod tests {
         let ids: Vec<&str> = hits.iter().map(|h| h.msg_id.as_str()).collect();
         assert_eq!(
             ids,
-            vec!["sms:2", "sms:20", "sms:21", "sms:22", "sms:23", "sms:24", "sms:25"]
+            vec![
+                "sms:2", "sms:20", "sms:21", "sms:22", "sms:23", "sms:24", "sms:25"
+            ]
         );
 
         // Global search_messages supports "<contact> <word>" multi-token filtering

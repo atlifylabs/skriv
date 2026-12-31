@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
 use loro::{ExportMode, LoroDoc, LoroValue};
-use skriv_proto::{DraftAttachmentMeta, DraftSnapshot};
 use rusqlite::{Connection, OptionalExtension, params};
+use skriv_proto::{DraftAttachmentMeta, DraftSnapshot};
 
 const DRAFT_TEXT_CONTAINER: &str = "draft";
 const DRAFT_ATTACHMENTS_CONTAINER: &str = "attachments";
@@ -127,7 +127,12 @@ fn read_doc_attachments(doc: &LoroDoc) -> Vec<DraftAttachmentMeta> {
     out
 }
 
-fn persist_snapshot(conn: &Connection, thread_id: i64, doc: &LoroDoc, now_ms: i64) -> Result<Vec<u8>> {
+fn persist_snapshot(
+    conn: &Connection,
+    thread_id: i64,
+    doc: &LoroDoc,
+    now_ms: i64,
+) -> Result<Vec<u8>> {
     let snapshot = doc
         .export(ExportMode::Snapshot)
         .map_err(|e| anyhow::anyhow!("export loro snapshot: {e}"))?;
@@ -351,7 +356,9 @@ pub(crate) fn export_draft_snapshot(
         .map_err(|e| anyhow::anyhow!("export loro draft snapshot: {e}"))
 }
 
-pub(crate) fn list_draft_snapshots(conn_mtx: &Arc<Mutex<Connection>>) -> Result<Vec<DraftSnapshot>> {
+pub(crate) fn list_draft_snapshots(
+    conn_mtx: &Arc<Mutex<Connection>>,
+) -> Result<Vec<DraftSnapshot>> {
     let conn = conn_mtx.lock().unwrap();
     let mut stmt = conn.prepare("SELECT thread_id, snapshot FROM draft_crdts")?;
     let rows = stmt.query_map([], |r| {

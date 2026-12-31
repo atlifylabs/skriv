@@ -140,15 +140,13 @@ mod tests {
             .await
             .unwrap();
         let mut slice = buf.as_slice();
-        let got: Option<crate::ClientRequest> =
-            read_frame(&mut slice, crate::MAX_RPC_FRAME_BYTES)
-                .await
-                .unwrap();
+        let got: Option<crate::ClientRequest> = read_frame(&mut slice, crate::MAX_RPC_FRAME_BYTES)
+            .await
+            .unwrap();
         assert_eq!(got, Some(req));
-        let eof: Option<crate::ClientRequest> =
-            read_frame(&mut slice, crate::MAX_RPC_FRAME_BYTES)
-                .await
-                .unwrap();
+        let eof: Option<crate::ClientRequest> = read_frame(&mut slice, crate::MAX_RPC_FRAME_BYTES)
+            .await
+            .unwrap();
         assert_eq!(eof, None);
     }
 }

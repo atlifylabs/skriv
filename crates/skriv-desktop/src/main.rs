@@ -43,9 +43,8 @@ fn main() {
     notifications::init(&data);
 
     let store = SkrivStore::open(data).expect("open skriv desktop store");
-    let initial_pref = theme::ThemePreference::from_meta(
-        store.get_meta("theme_mode").ok().flatten().as_deref(),
-    );
+    let initial_pref =
+        theme::ThemePreference::from_meta(store.get_meta("theme_mode").ok().flatten().as_deref());
     let initial_scale = store
         .get_meta("ui_scale")
         .ok()

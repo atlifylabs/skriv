@@ -241,14 +241,9 @@ fn target_matches(target: &ReactionTarget, msg: &Message) -> bool {
                 return false;
             }
             if *truncated {
-                body.starts_with(q)
-                    || body
-                        .to_lowercase()
-                        .starts_with(&q.to_lowercase())
+                body.starts_with(q) || body.to_lowercase().starts_with(&q.to_lowercase())
             } else {
-                body == q
-                    || body.eq_ignore_ascii_case(q)
-                    || (q.len() >= 12 && body.starts_with(q))
+                body == q || body.eq_ignore_ascii_case(q) || (q.len() >= 12 && body.starts_with(q))
             }
         }
     }
@@ -456,7 +451,8 @@ mod tests {
         });
 
         let add_from_me = format_outgoing_reaction("🔥", "Are we still on for 7am?", false, false);
-        let love_from_her = format_outgoing_reaction("❤️", "Are we still on for 7am?", false, false);
+        let love_from_her =
+            format_outgoing_reaction("❤️", "Are we still on for 7am?", false, false);
         let remove_love = format_outgoing_reaction("❤️", "Are we still on for 7am?", false, true);
         let like_photo = format_outgoing_reaction("👍", "", true, false);
 
@@ -470,7 +466,11 @@ mod tests {
         ];
 
         let folded = fold_reactions(&msgs);
-        assert_eq!(folded.len(), 2, "all 4 reaction SMS should fold onto targets");
+        assert_eq!(
+            folded.len(),
+            2,
+            "all 4 reaction SMS should fold onto targets"
+        );
         assert_eq!(folded[0].reactions.len(), 1);
         assert_eq!(folded[0].reactions[0].emoji, "🔥");
         assert_eq!(folded[0].reactions[0].count, 1);

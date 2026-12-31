@@ -10,6 +10,7 @@ use async_channel::Sender;
 use iroh::endpoint::{Connection, ConnectionError, IdleTimeout, QuicTransportConfig, presets};
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
 use iroh::{Endpoint, EndpointAddr, TransportAddr};
+use rand::RngCore;
 use skriv_proto::wire::{PairingTicket, read_frame, write_frame};
 use skriv_proto::{
     ClientRequest, DraftAttachmentMeta, InlineAttachment, MAX_MEDIA_FRAME_BYTES,
@@ -17,7 +18,6 @@ use skriv_proto::{
     REVERSE_PAIR_ALPN, ReversePairRequest, ReversePairResponse, ServerResponse, ThreadFlags,
 };
 use skriv_store::{OutboxEntry, SkrivStore};
-use rand::RngCore;
 use subtle::ConstantTimeEq;
 use tokio::sync::{Mutex, Notify};
 use uuid::Uuid;
@@ -150,7 +150,10 @@ impl ProtocolHandler for ReversePairHandler {
             }
             let _ = self
                 .events
-                .send(DesktopEvent::Notice(format!("Paired with {}", req.phone_name)))
+                .send(DesktopEvent::Notice(format!(
+                    "Paired with {}",
+                    req.phone_name
+                )))
                 .await;
             self.show_connecting.store(true, Ordering::SeqCst);
             self.wake.notify_one();
@@ -407,15 +410,14 @@ impl SkrivDesktopEngine {
         let ep = self.inner.endpoint.lock().await.clone();
         let mut dial_addr = ticket.addr.clone();
         if self.is_direct_only() {
-            dial_addr.addrs.retain(|a| matches!(a, TransportAddr::Ip(_)));
+            dial_addr
+                .addrs
+                .retain(|a| matches!(a, TransportAddr::Ip(_)));
         }
-        let conn = tokio::time::timeout(
-            Duration::from_secs(20),
-            ep.connect(dial_addr, PAIR_ALPN),
-        )
-        .await
-        .context("pairing connection timed out")?
-        .context("pairing connection failed")?;
+        let conn = tokio::time::timeout(Duration::from_secs(20), ep.connect(dial_addr, PAIR_ALPN))
+            .await
+            .context("pairing connection timed out")?
+            .context("pairing connection failed")?;
 
         let (mut send, mut recv) = conn.open_bi().await.context("open pairing stream")?;
         write_frame(
@@ -532,9 +534,15 @@ impl SkrivDesktopEngine {
                     let _ = self.inner.events.send(DesktopEvent::DataChanged).await;
                 }
                 Ok(ServerResponse::Error { message }) => {
-                    self.inner.store.mark_outbox_failed(&client_msg_id, &message)?;
+                    self.inner
+                        .store
+                        .mark_outbox_failed(&client_msg_id, &message)?;
                     let _ = self.inner.events.send(DesktopEvent::DataChanged).await;
-                    let _ = self.inner.events.send(DesktopEvent::Error(message.clone())).await;
+                    let _ = self
+                        .inner
+                        .events
+                        .send(DesktopEvent::Error(message.clone()))
+                        .await;
                     bail!("{message}");
                 }
                 Err(e) => {
@@ -601,7 +609,11 @@ impl SkrivDesktopEngine {
                     let msg = format!("{e:#}");
                     self.inner.store.mark_outbox_failed(&client_msg_id, &msg)?;
                     let _ = self.inner.events.send(DesktopEvent::DataChanged).await;
-                    let _ = self.inner.events.send(DesktopEvent::Error(msg.clone())).await;
+                    let _ = self
+                        .inner
+                        .events
+                        .send(DesktopEvent::Error(msg.clone()))
+                        .await;
                     return Err(e);
                 }
             };
@@ -633,9 +645,15 @@ impl SkrivDesktopEngine {
                     let _ = self.inner.events.send(DesktopEvent::DataChanged).await;
                 }
                 Ok(ServerResponse::Error { message }) => {
-                    self.inner.store.mark_outbox_failed(&client_msg_id, &message)?;
+                    self.inner
+                        .store
+                        .mark_outbox_failed(&client_msg_id, &message)?;
                     let _ = self.inner.events.send(DesktopEvent::DataChanged).await;
-                    let _ = self.inner.events.send(DesktopEvent::Error(message.clone())).await;
+                    let _ = self
+                        .inner
+                        .events
+                        .send(DesktopEvent::Error(message.clone()))
+                        .await;
                     bail!("{message}");
                 }
                 Err(e) => {
@@ -707,9 +725,13 @@ impl SkrivDesktopEngine {
 
     pub async fn mark_thread_read(&self, thread_id: i64, read_up_to_ms: i64) -> Result<()> {
         if read_up_to_ms <= 0 {
-            self.inner.store.set_thread_unread(thread_id, true, now_ms())?;
+            self.inner
+                .store
+                .set_thread_unread(thread_id, true, now_ms())?;
         } else {
-            self.inner.store.advance_thread_read(thread_id, read_up_to_ms)?;
+            self.inner
+                .store
+                .advance_thread_read(thread_id, read_up_to_ms)?;
         }
         let _ = self.inner.events.send(DesktopEvent::DataChanged).await;
         if let Some(conn) = self.current_conn().await {
@@ -729,7 +751,11 @@ impl SkrivDesktopEngine {
         self.inner.store.update_thread_flags(thread_id, &flags)?;
         let _ = self.inner.events.send(DesktopEvent::DataChanged).await;
         if let Some(conn) = self.current_conn().await {
-            let _ = send_rpc(&conn, &ClientRequest::UpdateThreadFlags { thread_id, flags }).await;
+            let _ = send_rpc(
+                &conn,
+                &ClientRequest::UpdateThreadFlags { thread_id, flags },
+            )
+            .await;
         }
         Ok(())
     }
@@ -773,11 +799,8 @@ impl SkrivDesktopEngine {
             return self.inner.store.get_draft_text(thread_id);
         };
         if let Some(conn) = self.current_conn().await {
-            if let Ok(ServerResponse::DraftMerged { snapshot, .. }) = send_rpc(
-                &conn,
-                &ClientRequest::SyncDraft { thread_id, update },
-            )
-            .await
+            if let Ok(ServerResponse::DraftMerged { snapshot, .. }) =
+                send_rpc(&conn, &ClientRequest::SyncDraft { thread_id, update }).await
             {
                 let (_, merged, attachments, changed) =
                     self.inner
@@ -809,11 +832,8 @@ impl SkrivDesktopEngine {
             return Ok(());
         };
         let update = self.inner.store.export_draft_snapshot(thread_id)?;
-        if let Ok(ServerResponse::DraftMerged { snapshot, .. }) = send_rpc(
-            &conn,
-            &ClientRequest::SyncDraft { thread_id, update },
-        )
-        .await
+        if let Ok(ServerResponse::DraftMerged { snapshot, .. }) =
+            send_rpc(&conn, &ClientRequest::SyncDraft { thread_id, update }).await
         {
             let (_, merged, attachments, changed) =
                 self.inner
@@ -863,7 +883,11 @@ impl SkrivDesktopEngine {
             self.inner
                 .store
                 .add_local_draft_attachment(thread_id, &meta, now_ms())?;
-        let text = self.inner.store.get_draft_text(thread_id).unwrap_or_default();
+        let text = self
+            .inner
+            .store
+            .get_draft_text(thread_id)
+            .unwrap_or_default();
         let _ = self
             .inner
             .events
@@ -894,11 +918,8 @@ impl SkrivDesktopEngine {
                 },
             )
             .await;
-            if let Ok(ServerResponse::DraftMerged { snapshot, .. }) = send_rpc(
-                &conn,
-                &ClientRequest::SyncDraft { thread_id, update },
-            )
-            .await
+            if let Ok(ServerResponse::DraftMerged { snapshot, .. }) =
+                send_rpc(&conn, &ClientRequest::SyncDraft { thread_id, update }).await
             {
                 let (_, merged_text, merged_atts, changed) =
                     self.inner
@@ -920,7 +941,11 @@ impl SkrivDesktopEngine {
         Ok((meta, saved_path))
     }
 
-    pub async fn remove_local_draft_attachment(&self, thread_id: i64, att_id: String) -> Result<()> {
+    pub async fn remove_local_draft_attachment(
+        &self,
+        thread_id: i64,
+        att_id: String,
+    ) -> Result<()> {
         let Some((update, all_atts)) =
             self.inner
                 .store
@@ -928,7 +953,11 @@ impl SkrivDesktopEngine {
         else {
             return Ok(());
         };
-        let text = self.inner.store.get_draft_text(thread_id).unwrap_or_default();
+        let text = self
+            .inner
+            .store
+            .get_draft_text(thread_id)
+            .unwrap_or_default();
         let _ = self
             .inner
             .events
@@ -939,11 +968,8 @@ impl SkrivDesktopEngine {
             })
             .await;
         if let Some(conn) = self.current_conn().await {
-            if let Ok(ServerResponse::DraftMerged { snapshot, .. }) = send_rpc(
-                &conn,
-                &ClientRequest::SyncDraft { thread_id, update },
-            )
-            .await
+            if let Ok(ServerResponse::DraftMerged { snapshot, .. }) =
+                send_rpc(&conn, &ClientRequest::SyncDraft { thread_id, update }).await
             {
                 let (_, merged_text, merged_atts, changed) =
                     self.inner
@@ -1116,7 +1142,9 @@ async fn sync_loop(inner: Arc<ClientInner>) {
         dial_addr.addrs.extend(fixed_lan_hints);
 
         if direct_only {
-            dial_addr.addrs.retain(|a| matches!(a, TransportAddr::Ip(_)));
+            dial_addr
+                .addrs
+                .retain(|a| matches!(a, TransportAddr::Ip(_)));
         } else if inner.use_n0_preset {
             if let Some(active_relays) = crate::configured_relay_urls(custom_opt) {
                 // Drop stale cached relays (e.g. from before migrating to Atlify or after
@@ -1406,9 +1434,10 @@ async fn run_push_stream(inner: &ClientInner, conn: &Connection, phone_name: &st
 async fn apply_and_notify(inner: &ClientInner, event: &skriv_proto::SyncEvent) -> Result<()> {
     match event {
         skriv_proto::SyncEvent::DraftCrdtUpdate { thread_id, update } => {
-            let (_, text, attachments, changed) = inner
-                .store
-                .merge_remote_draft(*thread_id, update, now_ms())?;
+            let (_, text, attachments, changed) =
+                inner
+                    .store
+                    .merge_remote_draft(*thread_id, update, now_ms())?;
             if changed {
                 let _ = inner
                     .events

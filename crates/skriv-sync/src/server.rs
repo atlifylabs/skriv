@@ -9,6 +9,7 @@ use anyhow::{Context, Result};
 use iroh::endpoint::{Connection, presets};
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
 use iroh::{Endpoint, EndpointAddr, EndpointId, TransportAddr};
+use rand::RngCore;
 use skriv_proto::wire::{PairingTicket, read_frame, write_frame};
 use skriv_proto::{
     ChangeItem, ClientRequest, DraftAttachmentMeta, InlineAttachment, MAX_MEDIA_FRAME_BYTES,
@@ -17,7 +18,6 @@ use skriv_proto::{
     ServerResponse, SyncEvent, ThreadFlags,
 };
 use skriv_store::{PairedPeer, SkrivStore};
-use rand::RngCore;
 use tokio::sync::broadcast;
 
 use crate::auth::{AuthState, PostAuthHook};
@@ -50,12 +50,7 @@ pub trait PhoneBridge: Send + Sync + 'static {
     fn request_resync(&self) -> Result<()>;
     fn on_peers_changed(&self);
     fn on_connection_changed(&self, connected_count: usize);
-    fn on_draft_changed(
-        &self,
-        thread_id: i64,
-        text: String,
-        attachments: Vec<DraftAttachmentMeta>,
-    );
+    fn on_draft_changed(&self, thread_id: i64, text: String, attachments: Vec<DraftAttachmentMeta>);
 }
 
 #[derive(Debug, Clone)]
@@ -101,7 +96,10 @@ impl std::fmt::Debug for SharedServer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SharedServer")
             .field("phone_name", &self.phone_name)
-            .field("connected_count", &self.connected_count.load(Ordering::Relaxed))
+            .field(
+                "connected_count",
+                &self.connected_count.load(Ordering::Relaxed),
+            )
             .finish()
     }
 }
@@ -153,9 +151,7 @@ impl SkrivSyncServer {
 
         let endpoint = match build_ep(true).await {
             Ok(ep) => ep,
-            Err(_) => build_ep(false)
-                .await
-                .context("bind iroh server endpoint")?,
+            Err(_) => build_ep(false).await.context("bind iroh server endpoint")?,
         };
 
         let (events_tx, _) = broadcast::channel(512);
@@ -211,7 +207,9 @@ impl SkrivSyncServer {
         let ep = self.router.endpoint();
         let mut dial_addr = ticket.addr.clone();
         if self.shared.direct_only.load(Ordering::Relaxed) {
-            dial_addr.addrs.retain(|a| matches!(a, TransportAddr::Ip(_)));
+            dial_addr
+                .addrs
+                .retain(|a| matches!(a, TransportAddr::Ip(_)));
         }
         let conn = tokio::time::timeout(
             Duration::from_secs(20),
@@ -357,10 +355,10 @@ impl SkrivSyncServer {
             filename,
             size_bytes,
         };
-        let (update, _all) =
-            self.shared
-                .store
-                .add_local_draft_attachment(thread_id, &meta, now)?;
+        let (update, _all) = self
+            .shared
+            .store
+            .add_local_draft_attachment(thread_id, &meta, now)?;
         let ev = SyncEvent::DraftCrdtUpdate { thread_id, update };
         let item = self.shared.store.append_change(&ev, now)?;
         let _ = self.shared.events_tx.send(item);
@@ -369,10 +367,10 @@ impl SkrivSyncServer {
 
     pub fn remove_local_draft_attachment(&self, thread_id: i64, att_id: &str) -> Result<()> {
         let now = now_ms();
-        if let Some((update, _all)) =
-            self.shared
-                .store
-                .remove_local_draft_attachment(thread_id, att_id, now)?
+        if let Some((update, _all)) = self
+            .shared
+            .store
+            .remove_local_draft_attachment(thread_id, att_id, now)?
         {
             let ev = SyncEvent::DraftCrdtUpdate { thread_id, update };
             let item = self.shared.store.append_change(&ev, now)?;
@@ -494,9 +492,7 @@ impl ProtocolHandler for PostHandler {
             self.0.direct_count.fetch_sub(1, Ordering::SeqCst);
         }
         let prev = self.0.connected_count.fetch_sub(1, Ordering::SeqCst);
-        self.0
-            .bridge
-            .on_connection_changed(prev.saturating_sub(1));
+        self.0.bridge.on_connection_changed(prev.saturating_sub(1));
         Ok(())
     }
 }
@@ -803,9 +799,11 @@ fn handle_rpc(shared: &Arc<SharedServer>, req: ClientRequest) -> ServerResponse 
                         ) {
                             let _ = shared.events_tx.send(item);
                         }
-                        shared
-                            .bridge
-                            .on_draft_changed(thread_id, text.clone(), attachments.clone());
+                        shared.bridge.on_draft_changed(
+                            thread_id,
+                            text.clone(),
+                            attachments.clone(),
+                        );
                     }
                     ServerResponse::DraftMerged {
                         thread_id,

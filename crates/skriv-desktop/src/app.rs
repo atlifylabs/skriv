@@ -384,15 +384,17 @@ impl SkrivDesktopApp {
 
         // Capture-phase global keyboard shortcuts (works even when composer or search is focused)
         let weak_self = cx.entity().downgrade();
-        subs.push(cx.intercept_keystrokes(move |ev: &KeystrokeEvent, window, cx| {
-            let mut handled = false;
-            let _ = weak_self.update(cx, |this, cx| {
-                handled = this.handle_global_keystroke(&ev.keystroke, window, cx);
-            });
-            if handled {
-                cx.stop_propagation();
-            }
-        }));
+        subs.push(
+            cx.intercept_keystrokes(move |ev: &KeystrokeEvent, window, cx| {
+                let mut handled = false;
+                let _ = weak_self.update(cx, |this, cx| {
+                    handled = this.handle_global_keystroke(&ev.keystroke, window, cx);
+                });
+                if handled {
+                    cx.stop_propagation();
+                }
+            }),
+        );
 
         // Track window focus so desktop notifications only fire when Skriv is unfocused
         // (or when a message arrives in a different conversation) and clear active-thread
@@ -613,9 +615,7 @@ impl SkrivDesktopApp {
         if !app.engine.is_paired() {
             app.refresh_desktop_qr(cx);
         }
-        if std::env::var("SKRIV_DEMO").ok().as_deref() != Some("1")
-            && updater::can_self_update()
-        {
+        if std::env::var("SKRIV_DEMO").ok().as_deref() != Some("1") && updater::can_self_update() {
             let weak_self = cx.entity().downgrade();
             cx.spawn(async move |_, cx| {
                 // Wait a few seconds after launch so startup stays instant and quiet,
@@ -733,10 +733,10 @@ impl SkrivDesktopApp {
     fn toggle_auto_update_check(&mut self, cx: &mut Context<Self>) {
         let next = !self.auto_update_check;
         self.auto_update_check = next;
-        let _ = self
-            .engine
-            .store()
-            .set_meta(updater::META_AUTO_UPDATE_CHECK, if next { "1" } else { "0" });
+        let _ = self.engine.store().set_meta(
+            updater::META_AUTO_UPDATE_CHECK,
+            if next { "1" } else { "0" },
+        );
         cx.notify();
     }
 
@@ -769,8 +769,7 @@ impl SkrivDesktopApp {
             UpdateStatus::Available(_) => {
                 if updater::can_self_update() {
                     self.dismissed_update_ver = None;
-                    self.updater
-                        .update(cx, |u, cx| u.download_and_install(cx));
+                    self.updater.update(cx, |u, cx| u.download_and_install(cx));
                 } else {
                     self.open_update_release_page(cx);
                 }
@@ -912,9 +911,8 @@ impl SkrivDesktopApp {
                 continue;
             }
 
-            let viewing_now = self.window_active
-                && !self.composing_new
-                && self.selected_thread_id == Some(t.id);
+            let viewing_now =
+                self.window_active && !self.composing_new && self.selected_thread_id == Some(t.id);
             if viewing_now {
                 notifications::clear_thread(t.id);
                 let engine = self.engine.clone();
@@ -1105,12 +1103,7 @@ impl SkrivDesktopApp {
         self.open_modal(ModalKind::Shortcuts, window, cx);
     }
 
-    fn step_focus_within(
-        scope: &FocusHandle,
-        reverse: bool,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
+    fn step_focus_within(scope: &FocusHandle, reverse: bool, window: &mut Window, cx: &mut App) {
         let mut visited = Vec::new();
         for _ in 0..128 {
             if reverse {
@@ -1493,12 +1486,10 @@ impl SkrivDesktopApp {
                         let w_len = w.chars().count();
                         w.starts_with(&q) && (q_len * 2 >= w_len)
                     });
-                let sub_word_prefix = sub_lower
-                    .split(|c: char| !c.is_alphanumeric())
-                    .any(|w| {
-                        let w_len = w.chars().count();
-                        !w.is_empty() && w.starts_with(&q) && (q_len * 2 >= w_len)
-                    });
+                let sub_word_prefix = sub_lower.split(|c: char| !c.is_alphanumeric()).any(|w| {
+                    let w_len = w.chars().count();
+                    !w.is_empty() && w.starts_with(&q) && (q_len * 2 >= w_len)
+                });
                 if strong_title_match {
                     cmd_title_hits.push(item);
                 } else if sub_word_prefix {
@@ -1684,9 +1675,7 @@ impl SkrivDesktopApp {
                 let viewport_center_y = viewport.top() + viewport.size.height * 0.5;
                 let item_center_y = item_bounds.top() + item_bounds.size.height * 0.5;
                 let max_y = self.messages_scroll.max_offset().y;
-                let desired_y = (viewport_center_y - item_center_y)
-                    .min(px(0.))
-                    .max(-max_y);
+                let desired_y = (viewport_center_y - item_center_y).min(px(0.)).max(-max_y);
                 let cur_x = self.messages_scroll.offset().x;
                 self.messages_scroll.set_offset(point(cur_x, desired_y));
                 return;
@@ -1839,7 +1828,12 @@ impl SkrivDesktopApp {
         }
 
         // Alt+Left navigates back one level inside a stacked modal (e.g. Shortcuts -> Settings)
-        if ks.modifiers.alt && !primary && !ks.modifiers.shift && key == "left" && self.can_go_back_modal() {
+        if ks.modifiers.alt
+            && !primary
+            && !ks.modifiers.shift
+            && key == "left"
+            && self.can_go_back_modal()
+        {
             self.pop_modal(window, cx);
             return true;
         }
@@ -1862,7 +1856,8 @@ impl SkrivDesktopApp {
                         };
                         if next != self.quick_jump_idx {
                             self.quick_jump_idx = next;
-                            let child_ix = Self::quick_jump_child_index(&items, self.quick_jump_idx);
+                            let child_ix =
+                                Self::quick_jump_child_index(&items, self.quick_jump_idx);
                             self.quick_jump_scroll.scroll_to_item(child_ix);
                             cx.notify();
                         }
@@ -1933,7 +1928,8 @@ impl SkrivDesktopApp {
                         return true;
                     }
                     "enter" | "space" => {
-                        self.composer_input.update(cx, |st, cx| st.focus(window, cx));
+                        self.composer_input
+                            .update(cx, |st, cx| st.focus(window, cx));
                         return true;
                     }
                     _ => {}
@@ -2235,7 +2231,12 @@ impl SkrivDesktopApp {
         self.set_notice_for(msg, std::time::Duration::from_secs(4), cx);
     }
 
-    fn set_notice_for(&mut self, msg: String, duration: std::time::Duration, cx: &mut Context<Self>) {
+    fn set_notice_for(
+        &mut self,
+        msg: String,
+        duration: std::time::Duration,
+        cx: &mut Context<Self>,
+    ) {
         self.notice_gen = self.notice_gen.wrapping_add(1);
         let token = self.notice_gen;
         self.banner_message = Some((msg, false));
@@ -2308,8 +2309,7 @@ impl SkrivDesktopApp {
                         .flatten()
                         .unwrap_or_else(|| path.clone());
                     if let Err(err) = open_file_with_os(&resolved) {
-                        self.banner_message =
-                            Some((format!("Could not open file: {err}"), true));
+                        self.banner_message = Some((format!("Could not open file: {err}"), true));
                     }
                     resolved
                 } else {
@@ -2544,10 +2544,13 @@ impl SkrivDesktopApp {
         let attachments: Vec<PathBuf> = staged_meta
             .iter()
             .filter_map(|a| {
-                self.draft_attachment_paths
-                    .get(&a.id)
-                    .cloned()
-                    .or_else(|| self.engine.store().get_draft_attachment_path(&a.id).ok().flatten())
+                self.draft_attachment_paths.get(&a.id).cloned().or_else(|| {
+                    self.engine
+                        .store()
+                        .get_draft_attachment_path(&a.id)
+                        .ok()
+                        .flatten()
+                })
             })
             .collect();
         if body.is_empty() && attachments.is_empty() {
@@ -2706,11 +2709,7 @@ impl SkrivDesktopApp {
                 let path = self
                     .engine
                     .store()
-                    .ensure_attachment_extension(
-                        &part_id,
-                        att.filename.as_deref(),
-                        &att.mime_type,
-                    )
+                    .ensure_attachment_extension(&part_id, att.filename.as_deref(), &att.mime_type)
                     .ok()
                     .flatten()
                     .unwrap_or(cached);
@@ -2723,13 +2722,18 @@ impl SkrivDesktopApp {
             return;
         }
         if !matches!(self.connection, ConnectionState::Connected { .. }) {
-            self.banner_message = Some(("Phone is offline — connect to download this file".into(), true));
+            self.banner_message = Some((
+                "Phone is offline — connect to download this file".into(),
+                true,
+            ));
             cx.notify();
             return;
         }
         if !is_image {
-            self.pending_open_attachments
-                .insert(part_id.clone(), (att.filename.clone(), att.mime_type.clone()));
+            self.pending_open_attachments.insert(
+                part_id.clone(),
+                (att.filename.clone(), att.mime_type.clone()),
+            );
         }
         self.in_flight_attachments.insert(part_id.clone());
         let engine = self.engine.clone();
@@ -3358,9 +3362,7 @@ impl SkrivDesktopApp {
                     .and_then(|s| s.battery_pct)
                     .map(|b| format!(" · {b}%"))
                     .unwrap_or_default();
-                let rtt_str = rtt_ms
-                    .map(|ms| format!(" · {ms} ms"))
-                    .unwrap_or_default();
+                let rtt_str = rtt_ms.map(|ms| format!(" · {ms} ms")).unwrap_or_default();
                 if *direct {
                     let badge = if direct_only { "Local" } else { "Direct" };
                     let tip_msg = if direct_only {
@@ -3404,15 +3406,22 @@ impl SkrivDesktopApp {
         let win_w = f32::from(window.viewport_size().width).max(600.0);
         let pill_w = (win_w * 0.36).clamp(200.0, 320.0);
         // TitleBar starts our child at x = 80px on macOS (traffic lights) and 12px on Windows/Linux
-        let bar_x0 = if cfg!(target_os = "macos") { 80.0 } else { 12.0 };
+        let bar_x0 = if cfg!(target_os = "macos") {
+            80.0
+        } else {
+            12.0
+        };
         let pill_left_win = ((win_w - pill_w) * 0.5).max(bar_x0 + 120.0);
         let pill_left_rel = (pill_left_win - bar_x0).max(0.0);
         // Left wing starts at bar_x0 + 12px (`px_3`), so stop cleanly 8px before the search pill
         let left_max_w = (pill_left_win - 8.0 - (bar_x0 + 12.0)).max(64.0);
         // Right wing sits between the search pill and the native window controls (Windows/Linux)
-        let bar_right_pad = if cfg!(target_os = "macos") { 12.0 } else { 150.0 };
-        let right_max_w =
-            (win_w - bar_right_pad - 12.0 - (pill_left_win + pill_w + 8.0)).max(28.0);
+        let bar_right_pad = if cfg!(target_os = "macos") {
+            12.0
+        } else {
+            150.0
+        };
+        let right_max_w = (win_w - bar_right_pad - 12.0 - (pill_left_win + pill_w + 8.0)).max(28.0);
         let update_pill_avail_w = right_max_w - 36.0;
         let nav_update_info: Option<(String, String, String)> =
             match self.effective_update_status(cx) {
@@ -3624,9 +3633,7 @@ impl SkrivDesktopApp {
                                         row.child(
                                             div()
                                                 .id("nav-update-pill")
-                                                .track_focus(
-                                                    &self.focus_for("nav-update-pill", cx),
-                                                )
+                                                .track_focus(&self.focus_for("nav-update-pill", cx))
                                                 .cursor_pointer()
                                                 .h(self.sp(24.))
                                                 .px_2p5()
@@ -4046,7 +4053,13 @@ impl SkrivDesktopApp {
             .when_some(roving_fh, |el, fh| {
                 el.track_focus(&fh).focus_visible(focus_ring(p))
             })
-            .hover(move |s| if selected { s } else { s.bg(p.bg_surface_hover) })
+            .hover(move |s| {
+                if selected {
+                    s
+                } else {
+                    s.bg(p.bg_surface_hover)
+                }
+            })
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, _, _, cx| {
@@ -4096,7 +4109,11 @@ impl SkrivDesktopApp {
                                         this.thread_menu_id = None;
                                         let now = skriv_sync::now_ms();
                                         let next_unread = !is_unread;
-                                        let _ = this.engine.store().set_thread_unread(tid, next_unread, now);
+                                        let _ = this.engine.store().set_thread_unread(
+                                            tid,
+                                            next_unread,
+                                            now,
+                                        );
                                         if next_unread {
                                             if this.selected_thread_id == Some(tid) {
                                                 this.selected_thread_id = None;
@@ -4139,12 +4156,13 @@ impl SkrivDesktopApp {
                                                     }),
                                             ),
                                     )
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(p.fg_primary)
-                                            .child(if is_unread { "Mark read" } else { "Mark unread" }),
-                                    ),
+                                    .child(div().text_xs().text_color(p.fg_primary).child(
+                                        if is_unread {
+                                            "Mark read"
+                                        } else {
+                                            "Mark unread"
+                                        },
+                                    )),
                             )
                             .child(
                                 div()
@@ -4230,13 +4248,11 @@ impl SkrivDesktopApp {
                                         );
                                     }))
                                     .child(icons::archive(13., p.fg_secondary))
-                                    .child(div().text_xs().text_color(p.fg_primary).child(
-                                        if is_archived {
-                                            "Unarchive"
-                                        } else {
-                                            "Archive"
-                                        },
-                                    )),
+                                    .child(
+                                        div().text_xs().text_color(p.fg_primary).child(
+                                            if is_archived { "Unarchive" } else { "Archive" },
+                                        ),
+                                    ),
                             )
                             .child(div().w_full().h(px(1.)).my_0p5().bg(p.border_hairline))
                             .child(
@@ -4372,13 +4388,11 @@ impl SkrivDesktopApp {
                                     r.child(icons::bell_off(12., p.fg_muted).flex_shrink_0())
                                 })
                                 .when(t.unread_count == 1, |r| {
-                                    r.child(
-                                        div().size(px(8.)).rounded_full().bg(if t.muted {
-                                            p.fg_muted
-                                        } else {
-                                            p.accent_blue
-                                        }),
-                                    )
+                                    r.child(div().size(px(8.)).rounded_full().bg(if t.muted {
+                                        p.fg_muted
+                                    } else {
+                                        p.accent_blue
+                                    }))
                                 })
                                 .when(t.unread_count > 1, |r| {
                                     r.child(
@@ -6606,10 +6620,12 @@ impl SkrivDesktopApp {
                             cx.notify();
                         }));
                     if let Some((dw, dh)) = dims.map(|d| fit_image_box(d, 320., 260.)) {
-                        img_box = img_box
-                            .w(px(dw))
-                            .h(px(dh))
-                            .child(img(path.clone()).w(px(dw)).h(px(dh)).object_fit(ObjectFit::Cover));
+                        img_box = img_box.w(px(dw)).h(px(dh)).child(
+                            img(path.clone())
+                                .w(px(dw))
+                                .h(px(dh))
+                                .object_fit(ObjectFit::Cover),
+                        );
                     } else {
                         img_box = img_box.child(
                             img(path.clone())
@@ -6808,34 +6824,34 @@ impl SkrivDesktopApp {
         } else {
             bubble_row = bubble_row.child(bubble).child(more_trigger);
         }
-        let bubble_row = bubble_row
-            .when(is_menu_open, |el| {
-                el.child(
-                    deferred(
-                        div()
-                            .id(SharedString::from(format!("msg-pop-{msg_id}")))
-                            .absolute()
-                            .top(px(28.))
-                            .when(align_end, |m| m.right(px(0.)))
-                            .when(!align_end, |m| m.left(px(0.)))
-                            .w(px(228.))
-                            .p_1p5()
-                            .rounded(px(10.))
-                            .bg(p.bg_surface)
-                            .border_1()
-                            .border_color(p.border_strong)
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .justify_between()
-                                    .px_0p5()
-                                    .py_0p5()
-                                    .children(QUICK_REACTIONS.iter().enumerate().map(|(ei, &emoji)| {
+        let bubble_row = bubble_row.when(is_menu_open, |el| {
+            el.child(
+                deferred(
+                    div()
+                        .id(SharedString::from(format!("msg-pop-{msg_id}")))
+                        .absolute()
+                        .top(px(28.))
+                        .when(align_end, |m| m.right(px(0.)))
+                        .when(!align_end, |m| m.left(px(0.)))
+                        .w(px(228.))
+                        .p_1p5()
+                        .rounded(px(10.))
+                        .bg(p.bg_surface)
+                        .border_1()
+                        .border_color(p.border_strong)
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .px_0p5()
+                                .py_0p5()
+                                .children(QUICK_REACTIONS.iter().enumerate().map(
+                                    |(ei, &emoji)| {
                                         let active = my_reactions.iter().any(|e| e == emoji);
                                         let body_for_rx = react_body.clone();
                                         div()
@@ -6870,77 +6886,14 @@ impl SkrivDesktopApp {
                                                 );
                                             }))
                                             .child(emoji)
-                                    })),
-                            )
-                            .child(div().w_full().h(px(1.)).bg(p.border_hairline))
-                            .when_some(first_cached_image.clone(), |m, img_p| {
-                                m.child(
-                                    div()
-                                        .id(SharedString::from(format!("pop-cpimg-{msg_id}")))
-                                        .cursor_pointer()
-                                        .px_2p5()
-                                        .py_1p5()
-                                        .rounded(px(6.))
-                                        .hover(move |s| s.bg(p.bg_surface_hover))
-                                        .flex()
-                                        .items_center()
-                                        .gap_2()
-                                        .on_click(cx.listener({
-                                            let cp_key = msg_copied_key.clone();
-                                            move |this, _, _, cx| {
-                                                this.msg_menu_id = None;
-                                                this.copy_image(
-                                                    img_p.clone(),
-                                                    cp_key.clone(),
-                                                    cx,
-                                                );
-                                            }
-                                        }))
-                                        .child(icons::copy(13., p.fg_secondary))
-                                        .child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(p.fg_primary)
-                                                .child("Copy image"),
-                                        ),
-                                )
-                            })
-                            .when(!copy_body.is_empty(), |m| {
-                                let body_for_click = copy_body.clone();
-                                m.child(
-                                    div()
-                                        .id(SharedString::from(format!("pop-cp-{msg_id}")))
-                                        .cursor_pointer()
-                                        .px_2p5()
-                                        .py_1p5()
-                                        .rounded(px(6.))
-                                        .hover(move |s| s.bg(p.bg_surface_hover))
-                                        .flex()
-                                        .items_center()
-                                        .gap_2()
-                                        .on_click(cx.listener({
-                                            let cp_key = msg_copied_key.clone();
-                                            move |this, _, _, cx| {
-                                                this.msg_menu_id = None;
-                                                this.copy_text(
-                                                    body_for_click.clone(),
-                                                    cp_key.clone(),
-                                                    cx,
-                                                );
-                                            }
-                                        }))
-                                        .child(icons::copy(13., p.fg_secondary))
-                                        .child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(p.fg_primary)
-                                                .child("Copy text"),
-                                        ),
-                                )
-                            })
-                            .child(
+                                    },
+                                )),
+                        )
+                        .child(div().w_full().h(px(1.)).bg(p.border_hairline))
+                        .when_some(first_cached_image.clone(), |m, img_p| {
+                            m.child(
                                 div()
-                                    .id(SharedString::from(format!("pop-del-{msg_id}")))
+                                    .id(SharedString::from(format!("pop-cpimg-{msg_id}")))
                                     .cursor_pointer()
                                     .px_2p5()
                                     .py_1p5()
@@ -6949,35 +6902,92 @@ impl SkrivDesktopApp {
                                     .flex()
                                     .items_center()
                                     .gap_2()
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        if this.msg_menu_confirm_delete {
-                                            this.delete_message(delete_id.clone(), cx);
-                                        } else {
-                                            this.msg_menu_confirm_delete = true;
-                                            cx.notify();
+                                    .on_click(cx.listener({
+                                        let cp_key = msg_copied_key.clone();
+                                        move |this, _, _, cx| {
+                                            this.msg_menu_id = None;
+                                            this.copy_image(img_p.clone(), cp_key.clone(), cx);
                                         }
                                     }))
-                                    .child(icons::trash(13., p.accent_red))
+                                    .child(icons::copy(13., p.fg_secondary))
                                     .child(
                                         div()
                                             .text_xs()
-                                            .font_weight(if confirm_del {
-                                                FontWeight::SEMIBOLD
-                                            } else {
-                                                FontWeight::NORMAL
-                                            })
-                                            .text_color(p.accent_red)
-                                            .child(if confirm_del {
-                                                "Confirm delete"
-                                            } else {
-                                                "Delete"
-                                            }),
+                                            .text_color(p.fg_primary)
+                                            .child("Copy image"),
                                     ),
-                            ),
-                    )
-                    .with_priority(LAYER_POPOVER),
+                            )
+                        })
+                        .when(!copy_body.is_empty(), |m| {
+                            let body_for_click = copy_body.clone();
+                            m.child(
+                                div()
+                                    .id(SharedString::from(format!("pop-cp-{msg_id}")))
+                                    .cursor_pointer()
+                                    .px_2p5()
+                                    .py_1p5()
+                                    .rounded(px(6.))
+                                    .hover(move |s| s.bg(p.bg_surface_hover))
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .on_click(cx.listener({
+                                        let cp_key = msg_copied_key.clone();
+                                        move |this, _, _, cx| {
+                                            this.msg_menu_id = None;
+                                            this.copy_text(
+                                                body_for_click.clone(),
+                                                cp_key.clone(),
+                                                cx,
+                                            );
+                                        }
+                                    }))
+                                    .child(icons::copy(13., p.fg_secondary))
+                                    .child(
+                                        div().text_xs().text_color(p.fg_primary).child("Copy text"),
+                                    ),
+                            )
+                        })
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("pop-del-{msg_id}")))
+                                .cursor_pointer()
+                                .px_2p5()
+                                .py_1p5()
+                                .rounded(px(6.))
+                                .hover(move |s| s.bg(p.bg_surface_hover))
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if this.msg_menu_confirm_delete {
+                                        this.delete_message(delete_id.clone(), cx);
+                                    } else {
+                                        this.msg_menu_confirm_delete = true;
+                                        cx.notify();
+                                    }
+                                }))
+                                .child(icons::trash(13., p.accent_red))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_weight(if confirm_del {
+                                            FontWeight::SEMIBOLD
+                                        } else {
+                                            FontWeight::NORMAL
+                                        })
+                                        .text_color(p.accent_red)
+                                        .child(if confirm_del {
+                                            "Confirm delete"
+                                        } else {
+                                            "Delete"
+                                        }),
+                                ),
+                        ),
                 )
-            });
+                .with_priority(LAYER_POPOVER),
+            )
+        });
 
         div()
             .id(SharedString::from(format!("msg-row-{msg_id}")))
@@ -6988,16 +6998,15 @@ impl SkrivDesktopApp {
             .pt(top_gap)
             .when(is_highlighted && hl_alpha > 0.005, |el| {
                 let tint_max = if self.dark_mode { 0.14 } else { 0.11 };
-                el.bg(p.accent_amber.alpha(tint_max * hl_alpha))
-                    .child(
-                        div()
-                            .absolute()
-                            .left_0()
-                            .top(top_gap)
-                            .bottom_0()
-                            .w(px(3.))
-                            .bg(p.accent_amber.alpha(hl_alpha)),
-                    )
+                el.bg(p.accent_amber.alpha(tint_max * hl_alpha)).child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(top_gap)
+                        .bottom_0()
+                        .w(px(3.))
+                        .bg(p.accent_amber.alpha(hl_alpha)),
+                )
             })
             .flex()
             .flex_col()
@@ -7043,77 +7052,76 @@ impl SkrivDesktopApp {
                     .and_then(|tid| self.threads.iter().find(|t| t.id == tid))
                     .filter(|t| !t.is_group)
                     .map(|t| t.display_name.clone());
-                el.child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap_1()
-                        .px_1()
-                        .children(reactions.iter().enumerate().map(|(ri, chip)| {
-                            let emoji = chip.emoji.clone();
-                            let by_me = chip.reacted_by_me;
-                            let b = chip_body.clone();
-                            let label = if chip.count > 1 {
-                                format!("{} {}", chip.emoji, chip.count)
-                            } else {
-                                chip.emoji.clone()
-                            };
-                            let names: Vec<String> = chip
-                                .senders
-                                .iter()
-                                .map(|s| {
-                                    if s == "You" {
-                                        "You".to_string()
-                                    } else {
-                                        let resolved = self.resolve_contact_name(s);
-                                        if resolved == *s {
-                                            peer_fallback.clone().unwrap_or(resolved)
-                                        } else {
-                                            resolved
-                                        }
-                                    }
-                                })
-                                .collect();
-                            let who = if names.is_empty() {
-                                if by_me {
+                el.child(div().flex().flex_wrap().gap_1().px_1().children(
+                    reactions.iter().enumerate().map(|(ri, chip)| {
+                        let emoji = chip.emoji.clone();
+                        let by_me = chip.reacted_by_me;
+                        let b = chip_body.clone();
+                        let label = if chip.count > 1 {
+                            format!("{} {}", chip.emoji, chip.count)
+                        } else {
+                            chip.emoji.clone()
+                        };
+                        let names: Vec<String> = chip
+                            .senders
+                            .iter()
+                            .map(|s| {
+                                if s == "You" {
                                     "You".to_string()
                                 } else {
-                                    peer_fallback.clone().unwrap_or_else(|| "Someone".to_string())
+                                    let resolved = self.resolve_contact_name(s);
+                                    if resolved == *s {
+                                        peer_fallback.clone().unwrap_or(resolved)
+                                    } else {
+                                        resolved
+                                    }
                                 }
+                            })
+                            .collect();
+                        let who = if names.is_empty() {
+                            if by_me {
+                                "You".to_string()
                             } else {
-                                names.join(", ")
-                            };
-                            let tip_text = if by_me {
-                                format!("{} {}", chip.emoji, who)
+                                peer_fallback
+                                    .clone()
+                                    .unwrap_or_else(|| "Someone".to_string())
+                            }
+                        } else {
+                            names.join(", ")
+                        };
+                        let tip_text = if by_me {
+                            format!("{} {}", chip.emoji, who)
+                        } else {
+                            format!("{} {} · Click to also react", chip.emoji, who)
+                        };
+                        div()
+                            .id(SharedString::from(format!("rchip-{msg_id}-{ri}")))
+                            .when(!by_me, |el| el.cursor_pointer())
+                            .px_2()
+                            .py_0p5()
+                            .rounded(px(999.))
+                            .bg(if by_me { p.bg_bubble_out } else { p.bg_surface })
+                            .border_1()
+                            .border_color(if by_me {
+                                p.border_bubble_out
                             } else {
-                                format!("{} {} · Click to also react", chip.emoji, who)
-                            };
-                            div()
-                                .id(SharedString::from(format!("rchip-{msg_id}-{ri}")))
-                                .when(!by_me, |el| el.cursor_pointer())
-                                .px_2()
-                                .py_0p5()
-                                .rounded(px(999.))
-                                .bg(if by_me { p.bg_bubble_out } else { p.bg_surface })
-                                .border_1()
-                                .border_color(if by_me {
-                                    p.border_bubble_out
-                                } else {
-                                    p.border_hairline
-                                })
-                                .when(!by_me, |el| el.hover(move |s| s.border_color(p.border_strong)))
-                                .tooltip(tip_string(tip_text))
-                                .font_family("Segoe UI Emoji")
-                                .text_xs()
-                                .text_color(p.fg_primary)
-                                .when(!by_me, |el| {
-                                    el.on_click(cx.listener(move |this, _, _, cx| {
-                                        this.send_reaction(b.clone(), chip_is_media, &emoji, false, cx);
-                                    }))
-                                })
-                                .child(label)
-                        })),
-                )
+                                p.border_hairline
+                            })
+                            .when(!by_me, |el| {
+                                el.hover(move |s| s.border_color(p.border_strong))
+                            })
+                            .tooltip(tip_string(tip_text))
+                            .font_family("Segoe UI Emoji")
+                            .text_xs()
+                            .text_color(p.fg_primary)
+                            .when(!by_me, |el| {
+                                el.on_click(cx.listener(move |this, _, _, cx| {
+                                    this.send_reaction(b.clone(), chip_is_media, &emoji, false, cx);
+                                }))
+                            })
+                            .child(label)
+                    }),
+                ))
             })
             .when(show_footer, |el| {
                 el.child(
@@ -7672,9 +7680,7 @@ impl SkrivDesktopApp {
                                             el.child(
                                                 div()
                                                     .id("modal-back")
-                                                    .track_focus(
-                                                        &self.focus_for("modal-back", cx),
-                                                    )
+                                                    .track_focus(&self.focus_for("modal-back", cx))
                                                     .cursor_pointer()
                                                     .size(px(26.))
                                                     .rounded(px(6.))
@@ -8108,20 +8114,35 @@ impl SkrivDesktopApp {
                 let zoom_keys = format!("{K_ZOOM_IN} / {K_ZOOM_OUT} / {K_ZOOM_RESET}");
                 let find_step_keys = format!("{K_FIND_NEXT} / {K_FIND_PREV}");
                 let rows: [(String, &str); 14] = [
-                    (K_SEARCH_PAIR.into(), "Global search & jump (chats, messages, commands)"),
+                    (
+                        K_SEARCH_PAIR.into(),
+                        "Global search & jump (chats, messages, commands)",
+                    ),
                     (K_FIND.into(), "Find inside current conversation"),
                     (find_step_keys, "Next / previous match in conversation"),
                     (K_NEW_MSG.into(), "New message / Group MMS"),
                     (format!("{K_RESYNC} / F5"), "Resync messages with phone"),
                     (zoom_keys, "Zoom in / out / reset (80%–150%)"),
-                    ("Tab / Shift+Tab".into(), "Navigate controls (↑/↓/Home/End in chat list)"),
+                    (
+                        "Tab / Shift+Tab".into(),
+                        "Navigate controls (↑/↓/Home/End in chat list)",
+                    ),
                     (K_CYCLE_CHAT.into(), "Previous / next conversation"),
                     (K_THEME.into(), "Cycle System / Light / Dark mode"),
-                    (K_PASTE.into(), "Paste clipboard image or file into composer"),
+                    (
+                        K_PASTE.into(),
+                        "Paste clipboard image or file into composer",
+                    ),
                     (K_ATTACH.into(), "Attach photo or media file"),
-                    ("Enter / Shift+Enter".into(), "Send message / insert newline"),
+                    (
+                        "Enter / Shift+Enter".into(),
+                        "Send message / insert newline",
+                    ),
                     ("PageUp / PageDown".into(), "Scroll conversation history"),
-                    ("Esc".into(), "Go back or close bar, compose view, dialog, or lightbox"),
+                    (
+                        "Esc".into(),
+                        "Go back or close bar, compose view, dialog, or lightbox",
+                    ),
                 ];
                 let body = div()
                     .id("sc-scroll")
@@ -9637,15 +9658,12 @@ impl Render for SkrivDesktopApp {
                 .children(self.render_modal_overlay(cx))
                 .when_some(
                     if self.modal_stack.is_empty() && self.banner_message.is_none() {
-                        let avail_ver = self
-                            .demo_update_ver
-                            .clone()
-                            .or_else(|| {
-                                self.updater
-                                    .read(cx)
-                                    .available()
-                                    .map(|r| r.version.to_string())
-                            });
+                        let avail_ver = self.demo_update_ver.clone().or_else(|| {
+                            self.updater
+                                .read(cx)
+                                .available()
+                                .map(|r| r.version.to_string())
+                        });
                         match self.effective_update_status(cx) {
                             UpdateStatus::Available(v)
                                 if self.dismissed_update_ver.as_deref()
@@ -9754,27 +9772,30 @@ impl Render for SkrivDesktopApp {
                                                 ))
                                                 .child("Notes ↗"),
                                         )
-                                        .when_some(ver_dismiss, |pill, vd| {
-                                            pill.child(
-                                                div()
-                                                    .id("btn-toast-update-dismiss")
-                                                    .cursor_pointer()
-                                                    .size(px(20.))
-                                                    .rounded(px(5.))
-                                                    .flex()
-                                                    .items_center()
-                                                    .justify_center()
-                                                    .hover(move |s| s.bg(p.bg_surface_hover))
-                                                    .on_click(cx.listener(
-                                                        move |this, _, _, cx| {
-                                                            this.dismissed_update_ver =
-                                                                Some(vd.clone());
-                                                            cx.notify();
-                                                        },
-                                                    ))
-                                                    .child(icons::x(12., p.fg_muted)),
-                                            )
-                                        })
+                                        .when_some(
+                                            ver_dismiss,
+                                            |pill, vd| {
+                                                pill.child(
+                                                    div()
+                                                        .id("btn-toast-update-dismiss")
+                                                        .cursor_pointer()
+                                                        .size(px(20.))
+                                                        .rounded(px(5.))
+                                                        .flex()
+                                                        .items_center()
+                                                        .justify_center()
+                                                        .hover(move |s| s.bg(p.bg_surface_hover))
+                                                        .on_click(cx.listener(
+                                                            move |this, _, _, cx| {
+                                                                this.dismissed_update_ver =
+                                                                    Some(vd.clone());
+                                                                cx.notify();
+                                                            },
+                                                        ))
+                                                        .child(icons::x(12., p.fg_muted)),
+                                                )
+                                            },
+                                        )
                                     }),
                             )
                             .with_priority(LAYER_TOAST),
@@ -9793,9 +9814,17 @@ impl Render for SkrivDesktopApp {
                                 .px_3()
                                 .py_2()
                                 .rounded(px(9.))
-                                .bg(if is_err { p.err_banner_bg } else { p.bg_surface })
+                                .bg(if is_err {
+                                    p.err_banner_bg
+                                } else {
+                                    p.bg_surface
+                                })
                                 .border_1()
-                                .border_color(if is_err { p.accent_red } else { p.border_strong })
+                                .border_color(if is_err {
+                                    p.accent_red
+                                } else {
+                                    p.border_strong
+                                })
                                 .shadow_md()
                                 .occlude()
                                 .flex()
@@ -9870,7 +9899,12 @@ fn format_phone_display(raw: &str) -> String {
     if digits.len() == 10 {
         format!("({}) {}-{}", &digits[0..3], &digits[3..6], &digits[6..10])
     } else if digits.len() == 11 && digits.starts_with('1') {
-        format!("+1 ({}) {}-{}", &digits[1..4], &digits[4..7], &digits[7..11])
+        format!(
+            "+1 ({}) {}-{}",
+            &digits[1..4],
+            &digits[4..7],
+            &digits[7..11]
+        )
     } else {
         trimmed.to_string()
     }
@@ -10011,11 +10045,7 @@ fn excerpt_around_match(text: &str, query: &str) -> String {
     format!("…{}", flat[byte_start..].trim_start())
 }
 
-fn highlighted_inline_text(
-    text: String,
-    query: &str,
-    style: HighlightStyle,
-) -> AnyElement {
+fn highlighted_inline_text(text: String, query: &str, style: HighlightStyle) -> AnyElement {
     if query.is_empty() {
         return text.into_any_element();
     }
@@ -10130,9 +10160,7 @@ fn find_url_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
         };
         let start = pos + rel;
         let tail = &text[start..];
-        let raw_len = tail
-            .find(|c: char| c.is_whitespace())
-            .unwrap_or(tail.len());
+        let raw_len = tail.find(|c: char| c.is_whitespace()).unwrap_or(tail.len());
         let raw = &tail[..raw_len];
         let clean = raw.trim_end_matches(|c: char| matches!(c, '.' | ',' | ')' | '!' | '?'));
         let end = start + clean.len();

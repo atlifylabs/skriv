@@ -13,7 +13,7 @@ use iroh::{RelayMode, RelayUrl, SecretKey};
 
 pub use atlify_net::{ATLIFY_RELAY_URLS, ATLIFY_STATUS_URL};
 pub use client::{ConnectionState, DesktopCommand, DesktopEvent, SkrivDesktopEngine};
-pub use server::{PairingSession, PhoneBridge, SkrivSyncServer, ServerConfig, SyncStatus};
+pub use server::{PairingSession, PhoneBridge, ServerConfig, SkrivSyncServer, SyncStatus};
 
 /// Parses a comma-separated list of custom relay URLs (`https://...` or `http://...`).
 /// Returns `Ok(Vec::new())` when the input is blank (meaning "use default relays").
@@ -96,7 +96,8 @@ mod integration_tests {
     use skriv_store::SkrivStore;
 
     use crate::{
-        ConnectionState, DesktopEvent, PhoneBridge, SkrivDesktopEngine, SkrivSyncServer, ServerConfig,
+        ConnectionState, DesktopEvent, PhoneBridge, ServerConfig, SkrivDesktopEngine,
+        SkrivSyncServer,
     };
 
     #[derive(Default)]
@@ -135,7 +136,10 @@ mod integration_tests {
             Ok((format!("mms:{}", guard.len()), 2, MessageStatus::Sent))
         }
 
-        fn get_attachment(&self, part_id: &str) -> Result<Option<(String, Option<String>, Vec<u8>)>> {
+        fn get_attachment(
+            &self,
+            part_id: &str,
+        ) -> Result<Option<(String, Option<String>, Vec<u8>)>> {
             let guard = self.attachments.lock().unwrap();
             Ok(guard
                 .iter()
@@ -185,15 +189,17 @@ mod integration_tests {
 
     #[tokio::test]
     async fn unauthorized_peer_rejected_then_pair_sync_rpc_and_dedup_succeed() -> Result<()> {
-        let phone_dir = std::env::temp_dir().join(format!("skriv-test-phone-{}", uuid::Uuid::new_v4()));
-        let desk_dir = std::env::temp_dir().join(format!("skriv-test-desk-{}", uuid::Uuid::new_v4()));
+        let phone_dir =
+            std::env::temp_dir().join(format!("skriv-test-phone-{}", uuid::Uuid::new_v4()));
+        let desk_dir =
+            std::env::temp_dir().join(format!("skriv-test-desk-{}", uuid::Uuid::new_v4()));
         let phone_store = SkrivStore::open(&phone_dir)?;
         let bridge = Arc::new(MockPhoneBridge::default());
-        bridge
-            .attachments
-            .lock()
-            .unwrap()
-            .push(("part-77".into(), "image/jpeg".into(), vec![0xFF, 0xD8, 0xFF, 0xD9]));
+        bridge.attachments.lock().unwrap().push((
+            "part-77".into(),
+            "image/jpeg".into(),
+            vec![0xFF, 0xD8, 0xFF, 0xD9],
+        ));
 
         // Seed phone with one thread, one message, and one contact
         phone_store.upsert_thread(&ThreadSummary {
@@ -282,14 +288,11 @@ mod integration_tests {
         // 2. Pair desktop engine using one-time ticket
         let pairing = server.begin_pairing(120)?;
         let (tx, rx) = async_channel::unbounded();
-        let desktop = SkrivDesktopEngine::start(
-            SkrivStore::open(&desk_dir)?,
-            tx,
-            false,
-        )
-        .await?;
+        let desktop = SkrivDesktopEngine::start(SkrivStore::open(&desk_dir)?, tx, false).await?;
 
-        desktop.pair(pairing.ticket.clone(), "ThinkPad".into()).await?;
+        desktop
+            .pair(pairing.ticket.clone(), "ThinkPad".into())
+            .await?;
 
         // Wait until desktop receives Connected + DataChanged with Maya's thread
         let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
@@ -318,7 +321,10 @@ mod integration_tests {
 
         // 3. Reusing the one-time ticket must fail (window closed)
         let rogue2 = Endpoint::bind(presets::Minimal).await?;
-        let reuse_rejected = match rogue2.connect(server.endpoint_addr(), skriv_proto::PAIR_ALPN).await {
+        let reuse_rejected = match rogue2
+            .connect(server.endpoint_addr(), skriv_proto::PAIR_ALPN)
+            .await
+        {
             Err(_) => true,
             Ok(conn) => {
                 let reason = tokio::time::timeout(Duration::from_secs(3), conn.closed()).await;
@@ -331,10 +337,20 @@ mod integration_tests {
         // 4. Desktop sends SMS + duplicate client_msg_id must not double-send
         let cid = "dedup-test-1".to_string();
         desktop
-            .send_sms_with_id(cid.clone(), vec!["+15551112222".into()], "Reply from desktop".into(), -1)
+            .send_sms_with_id(
+                cid.clone(),
+                vec!["+15551112222".into()],
+                "Reply from desktop".into(),
+                -1,
+            )
             .await?;
         desktop
-            .send_sms_with_id(cid.clone(), vec!["+15551112222".into()], "Reply from desktop".into(), -1)
+            .send_sms_with_id(
+                cid.clone(),
+                vec!["+15551112222".into()],
+                "Reply from desktop".into(),
+                -1,
+            )
             .await?;
         assert_eq!(bridge.sent_sms.lock().unwrap().len(), 1);
 
@@ -385,8 +401,10 @@ mod integration_tests {
 
     #[tokio::test]
     async fn reverse_qr_pairing_phone_scans_desktop_and_syncs() -> Result<()> {
-        let phone_dir = std::env::temp_dir().join(format!("post-rpair-phone-{}", uuid::Uuid::new_v4()));
-        let desk_dir = std::env::temp_dir().join(format!("post-rpair-desk-{}", uuid::Uuid::new_v4()));
+        let phone_dir =
+            std::env::temp_dir().join(format!("post-rpair-phone-{}", uuid::Uuid::new_v4()));
+        let desk_dir =
+            std::env::temp_dir().join(format!("post-rpair-desk-{}", uuid::Uuid::new_v4()));
         let phone_store = SkrivStore::open(&phone_dir)?;
         phone_store.upsert_thread(&ThreadSummary {
             id: 42,
@@ -436,7 +454,10 @@ mod integration_tests {
                 }
             }
         }
-        assert!(synced, "desktop should auto-connect and sync after reverse QR pairing");
+        assert!(
+            synced,
+            "desktop should auto-connect and sync after reverse QR pairing"
+        );
 
         desktop.shutdown().await;
         server.shutdown().await;
@@ -447,8 +468,10 @@ mod integration_tests {
 
     #[tokio::test]
     async fn loro_crdt_live_and_concurrent_draft_sync_over_iroh() -> Result<()> {
-        let phone_dir = std::env::temp_dir().join(format!("post-crdt-phone-{}", uuid::Uuid::new_v4()));
-        let desk_dir = std::env::temp_dir().join(format!("post-crdt-desk-{}", uuid::Uuid::new_v4()));
+        let phone_dir =
+            std::env::temp_dir().join(format!("post-crdt-phone-{}", uuid::Uuid::new_v4()));
+        let desk_dir =
+            std::env::temp_dir().join(format!("post-crdt-desk-{}", uuid::Uuid::new_v4()));
         let phone_store = SkrivStore::open(&phone_dir)?;
         let bridge = Arc::new(MockPhoneBridge::default());
         let server = SkrivSyncServer::start(
@@ -486,9 +509,7 @@ mod integration_tests {
         let mut desk_draft = String::new();
         while tokio::time::Instant::now() < deadline {
             if let Ok(Ok(DesktopEvent::DraftUpdated {
-                thread_id: 7,
-                text,
-                ..
+                thread_id: 7, text, ..
             })) = tokio::time::timeout(Duration::from_millis(400), rx.recv()).await
             {
                 desk_draft = text;
@@ -540,8 +561,7 @@ mod integration_tests {
 
     #[test]
     fn atlify_relay_mode_uses_both_regions_with_token_and_falls_back_without() {
-        let iroh::RelayMode::Custom(map) =
-            crate::build_atlify_relay_mode(None, Some("test-token"))
+        let iroh::RelayMode::Custom(map) = crate::build_atlify_relay_mode(None, Some("test-token"))
         else {
             panic!("expected RelayMode::Custom when token is set");
         };
@@ -551,7 +571,10 @@ mod integration_tests {
             .map(|u| u.to_string())
             .collect();
         assert!(urls.iter().any(|u| u.contains("relay-us-west.atlify.com")));
-        assert!(urls.iter().any(|u| u.contains("relay-eu-central.atlify.com")));
+        assert!(
+            urls.iter()
+                .any(|u| u.contains("relay-eu-central.atlify.com"))
+        );
         assert!(matches!(
             crate::build_atlify_relay_mode(None, None),
             iroh::RelayMode::Default
@@ -559,10 +582,9 @@ mod integration_tests {
 
         // Blank string resets to default; valid comma-separated URLs parse; invalid schemes reject
         assert!(crate::parse_custom_relay_urls("   ").unwrap().is_empty());
-        let parsed = crate::parse_custom_relay_urls(
-            "https://relay.example.com, https://backup.example.org",
-        )
-        .unwrap();
+        let parsed =
+            crate::parse_custom_relay_urls("https://relay.example.com, https://backup.example.org")
+                .unwrap();
         assert_eq!(parsed.len(), 2);
         assert!(crate::parse_custom_relay_urls("relay.example.com").is_err());
 

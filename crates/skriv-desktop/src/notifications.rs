@@ -84,9 +84,8 @@ mod imp {
         });
         toast.Activated(&handler)?;
 
-        let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(
-            APP_USER_MODEL_ID,
-        ))?;
+        let notifier =
+            ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_USER_MODEL_ID))?;
         notifier.Show(&toast)?;
 
         if let Ok(mut map) = active_toasts().lock() {
