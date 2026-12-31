@@ -41,6 +41,82 @@ const LAYER_MODAL: usize = 10;
 const LAYER_LIGHTBOX: usize = 20;
 const LAYER_TOAST: usize = 30;
 
+// Platform-native shortcut labels (Cmd on macOS, Ctrl on Windows/Linux).
+#[cfg(target_os = "macos")]
+const K_SEARCH: &str = "⌘K";
+#[cfg(not(target_os = "macos"))]
+const K_SEARCH: &str = "Ctrl+K";
+
+#[cfg(target_os = "macos")]
+const K_SEARCH_PAIR: &str = "⌘K / ⌘P";
+#[cfg(not(target_os = "macos"))]
+const K_SEARCH_PAIR: &str = "Ctrl+K / Ctrl+P";
+
+#[cfg(target_os = "macos")]
+const K_FIND: &str = "⌘F";
+#[cfg(not(target_os = "macos"))]
+const K_FIND: &str = "Ctrl+F";
+
+#[cfg(target_os = "macos")]
+const K_FIND_NEXT: &str = "⌘G";
+#[cfg(not(target_os = "macos"))]
+const K_FIND_NEXT: &str = "Ctrl+G";
+
+#[cfg(target_os = "macos")]
+const K_FIND_PREV: &str = "⇧⌘G";
+#[cfg(not(target_os = "macos"))]
+const K_FIND_PREV: &str = "Ctrl+Shift+G";
+
+#[cfg(target_os = "macos")]
+const K_NEW_MSG: &str = "⌘N";
+#[cfg(not(target_os = "macos"))]
+const K_NEW_MSG: &str = "Ctrl+N";
+
+#[cfg(target_os = "macos")]
+const K_RESYNC: &str = "⌘R";
+#[cfg(not(target_os = "macos"))]
+const K_RESYNC: &str = "Ctrl+R";
+
+#[cfg(target_os = "macos")]
+const K_ZOOM_IN: &str = "⌘+";
+#[cfg(not(target_os = "macos"))]
+const K_ZOOM_IN: &str = "Ctrl++";
+
+#[cfg(target_os = "macos")]
+const K_ZOOM_OUT: &str = "⌘-";
+#[cfg(not(target_os = "macos"))]
+const K_ZOOM_OUT: &str = "Ctrl+-";
+
+#[cfg(target_os = "macos")]
+const K_ZOOM_RESET: &str = "⌘0";
+#[cfg(not(target_os = "macos"))]
+const K_ZOOM_RESET: &str = "Ctrl+0";
+
+#[cfg(target_os = "macos")]
+const K_SHORTCUTS: &str = "⌘/";
+#[cfg(not(target_os = "macos"))]
+const K_SHORTCUTS: &str = "Ctrl+/";
+
+#[cfg(target_os = "macos")]
+const K_THEME: &str = "⇧⌘L";
+#[cfg(not(target_os = "macos"))]
+const K_THEME: &str = "Ctrl+Shift+L";
+
+#[cfg(target_os = "macos")]
+const K_PASTE: &str = "⌘V";
+#[cfg(not(target_os = "macos"))]
+const K_PASTE: &str = "Ctrl+V";
+
+#[cfg(target_os = "macos")]
+const K_ATTACH: &str = "⇧⌘A";
+#[cfg(not(target_os = "macos"))]
+const K_ATTACH: &str = "Ctrl+Shift+A";
+
+#[cfg(target_os = "macos")]
+const K_CYCLE_CHAT: &str = "⌥↑ / ⌥↓";
+#[cfg(not(target_os = "macos"))]
+const K_CYCLE_CHAT: &str = "Alt+↑ / Alt+↓";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SidebarFilter {
     All,
@@ -120,6 +196,7 @@ pub struct SkrivDesktopApp {
     lightbox_path: Option<PathBuf>,
     lightbox_menu_pos: Option<Point<Pixels>>,
     banner_message: Option<(String, bool)>,
+    notice_gen: u64,
     composing_new: bool,
     new_recipients: Vec<String>,
     new_contact_idx: usize,
@@ -145,6 +222,10 @@ pub struct SkrivDesktopApp {
     quick_jump_scroll: ScrollHandle,
     new_contacts_scroll: ScrollHandle,
     pending_scroll_bottom: bool,
+    last_timeline_h: Option<f32>,
+    last_timeline_thread: Option<i64>,
+    check_timeline_resize: bool,
+    timeline_resize_scheduled: bool,
     msg_menu_id: Option<String>,
     msg_menu_confirm_delete: bool,
     thread_menu_id: Option<i64>,
@@ -430,6 +511,7 @@ impl SkrivDesktopApp {
             lightbox_path: None,
             lightbox_menu_pos: None,
             banner_message: None,
+            notice_gen: 0,
             composing_new: false,
             new_recipients: Vec::new(),
             new_contact_idx: 0,
@@ -453,6 +535,10 @@ impl SkrivDesktopApp {
             quick_jump_scroll: ScrollHandle::new(),
             new_contacts_scroll: ScrollHandle::new(),
             pending_scroll_bottom: true,
+            last_timeline_h: None,
+            last_timeline_thread: None,
+            check_timeline_resize: false,
+            timeline_resize_scheduled: false,
             msg_menu_id: None,
             msg_menu_confirm_delete: false,
             thread_menu_id: None,
@@ -582,6 +668,7 @@ impl SkrivDesktopApp {
         let Some(tid) = self.selected_thread_id else {
             return;
         };
+        self.check_timeline_resize = true;
         let text = self.composer_input.read(cx).value().to_string();
         if text.is_empty() {
             self.drafts.remove(&tid);
@@ -1047,9 +1134,23 @@ impl SkrivDesktopApp {
         px((base * self.ui_scale).round())
     }
 
-    fn set_ui_scale(&mut self, scale: f32, window: &mut Window, cx: &mut Context<Self>) {
+    fn set_ui_scale(
+        &mut self,
+        scale: f32,
+        show_toast: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let clamped = theme::clamp_scale(scale);
+        let pct = (clamped * 100.0).round() as i32;
         if (clamped - self.ui_scale).abs() < 0.001 {
+            if show_toast {
+                self.set_notice_for(
+                    format!("Zoom · {pct}%"),
+                    std::time::Duration::from_millis(1200),
+                    cx,
+                );
+            }
             return;
         }
         self.ui_scale = clamped;
@@ -1058,11 +1159,63 @@ impl SkrivDesktopApp {
             .store()
             .set_meta("ui_scale", &format!("{clamped:.2}"));
         theme::apply_scale(clamped, window, cx);
+        self.check_timeline_resize = true;
+        if show_toast {
+            self.set_notice_for(
+                format!("Zoom · {pct}%"),
+                std::time::Duration::from_millis(1200),
+                cx,
+            );
+        }
         cx.notify();
     }
 
-    fn adjust_ui_scale(&mut self, delta: f32, window: &mut Window, cx: &mut Context<Self>) {
-        self.set_ui_scale(self.ui_scale + delta, window, cx);
+    fn adjust_ui_scale(
+        &mut self,
+        delta: f32,
+        show_toast: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_ui_scale(self.ui_scale + delta, show_toast, window, cx);
+    }
+
+    /// Bottom-anchors the message timeline when the composer grows or shrinks (multiline typing,
+    /// pasted/staged draft images, zoom, or window resize) so the latest messages shift upward
+    /// smoothly instead of getting covered behind the composer or triggering "Jump to latest".
+    fn sync_timeline_resize(&mut self) -> bool {
+        if self.composing_new {
+            self.last_timeline_h = None;
+            self.last_timeline_thread = None;
+            return false;
+        }
+        let cur_thread = self.selected_thread_id;
+        let cur_h = f32::from(self.messages_scroll.bounds().size.height);
+        if cur_h <= 10.0 {
+            return false;
+        }
+        if self.last_timeline_thread != cur_thread {
+            self.last_timeline_thread = cur_thread;
+            self.last_timeline_h = Some(cur_h);
+            return false;
+        }
+        let Some(prev_h) = self.last_timeline_h else {
+            self.last_timeline_h = Some(cur_h);
+            return false;
+        };
+        let delta_h = prev_h - cur_h;
+        self.last_timeline_h = Some(cur_h);
+        if delta_h.abs() <= 0.5 || self.history_has_newer {
+            return false;
+        }
+        let cur = self.messages_scroll.offset();
+        let max_y = f32::from(self.messages_scroll.max_offset().y);
+        let next_y = (f32::from(cur.y) - delta_h).clamp(-max_y, 0.0);
+        if (next_y - f32::from(cur.y)).abs() > 0.5 {
+            self.messages_scroll.set_offset(point(cur.x, px(next_y)));
+            return true;
+        }
+        false
     }
 
     fn set_theme_preference(
@@ -1266,7 +1419,7 @@ impl SkrivDesktopApp {
             (
                 "New message",
                 "Compose a 1:1 SMS or Group MMS",
-                "Ctrl+N",
+                K_NEW_MSG,
                 QuickJumpAction::NewMessage,
             ),
             (
@@ -1278,7 +1431,7 @@ impl SkrivDesktopApp {
             (
                 "Resync messages",
                 "Refresh conversations & messages from phone",
-                "Ctrl+R",
+                K_RESYNC,
                 QuickJumpAction::Resync,
             ),
             (
@@ -1314,7 +1467,7 @@ impl SkrivDesktopApp {
             (
                 "Keyboard shortcuts",
                 "View all keyboard shortcuts",
-                "Ctrl+/",
+                K_SHORTCUTS,
                 QuickJumpAction::OpenShortcuts,
             ),
         ];
@@ -1631,7 +1784,10 @@ impl SkrivDesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let primary = ks.modifiers.control || ks.modifiers.platform;
+        #[cfg(target_os = "macos")]
+        let primary = ks.modifiers.platform && !ks.modifiers.control;
+        #[cfg(not(target_os = "macos"))]
+        let primary = ks.modifiers.control;
         let key = ks.key.as_str();
 
         // Escape dismisses one layer at a time
@@ -1903,19 +2059,19 @@ impl SkrivDesktopApp {
 
         // Ctrl/Cmd + (+ / =): Zoom in (up to 150%)
         if primary && !ks.modifiers.alt && matches!(key, "=" | "+" | "add") {
-            self.adjust_ui_scale(0.1, window, cx);
+            self.adjust_ui_scale(0.1, true, window, cx);
             return true;
         }
 
         // Ctrl/Cmd + (-): Zoom out (down to 80%)
         if primary && !ks.modifiers.alt && matches!(key, "-" | "_" | "subtract") {
-            self.adjust_ui_scale(-0.1, window, cx);
+            self.adjust_ui_scale(-0.1, true, window, cx);
             return true;
         }
 
         // Ctrl/Cmd + 0: Reset zoom to 100%
         if primary && !ks.modifiers.shift && !ks.modifiers.alt && key == "0" {
-            self.set_ui_scale(1.0, window, cx);
+            self.set_ui_scale(1.0, true, window, cx);
             return true;
         }
 
@@ -1989,6 +2145,7 @@ impl SkrivDesktopApp {
         let Some(tid) = self.selected_thread_id else {
             return;
         };
+        self.check_timeline_resize = true;
         for path in paths {
             let engine = self.engine.clone();
             self.rt.spawn(async move {
@@ -2075,13 +2232,17 @@ impl SkrivDesktopApp {
     }
 
     fn set_notice(&mut self, msg: String, cx: &mut Context<Self>) {
-        self.banner_message = Some((msg.clone(), false));
+        self.set_notice_for(msg, std::time::Duration::from_secs(4), cx);
+    }
+
+    fn set_notice_for(&mut self, msg: String, duration: std::time::Duration, cx: &mut Context<Self>) {
+        self.notice_gen = self.notice_gen.wrapping_add(1);
+        let token = self.notice_gen;
+        self.banner_message = Some((msg, false));
         cx.spawn(async move |weak, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_secs(4))
-                .await;
+            cx.background_executor().timer(duration).await;
             let _ = weak.update(cx, |this, cx| {
-                if matches!(&this.banner_message, Some((cur, false)) if cur == &msg) {
+                if this.notice_gen == token && matches!(this.banner_message, Some((_, false))) {
                     this.banner_message = None;
                     cx.notify();
                 }
@@ -2176,6 +2337,7 @@ impl SkrivDesktopApp {
                     self.draft_attachments.insert(thread_id, attachments);
                 }
                 if self.selected_thread_id == Some(thread_id) {
+                    self.check_timeline_resize = true;
                     let cur = self.composer_input.read(cx).value().to_string();
                     if cur != text {
                         self.pending_composer_draft = Some(text);
@@ -2318,6 +2480,8 @@ impl SkrivDesktopApp {
         self.highlighted_msg_id = None;
         self.highlight_query = None;
         if self.selected_thread_id != Some(thread_id) {
+            self.last_timeline_h = None;
+            self.last_timeline_thread = None;
             self.thread_find_open = false;
             self.thread_find_hits.clear();
             self.thread_find_idx = 0;
@@ -3379,7 +3543,9 @@ impl SkrivDesktopApp {
                         .border_color(p.border_hairline)
                         .hover(move |s| s.bg(p.bg_surface_hover).border_color(p.border_strong))
                         .focus_visible(focus_ring(p))
-                        .tooltip(tip("Search conversations, messages & commands (Ctrl+K)"))
+                        .tooltip(tip_string(format!(
+                            "Search conversations, messages & commands ({K_SEARCH})"
+                        )))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.open_quick_switcher(window, cx);
@@ -3426,7 +3592,7 @@ impl SkrivDesktopApp {
                                 .text_size(rems(10. / 16.))
                                 .line_height(rems(10. / 16.))
                                 .text_color(p.fg_muted)
-                                .child("Ctrl+K"),
+                                .child(K_SEARCH),
                         ),
                 )
                 // Right: optional update indicator pill + settings button
@@ -3785,7 +3951,7 @@ impl SkrivDesktopApp {
                             })
                             .hover(move |s| s.bg(p.bg_surface_hover))
                             .focus_visible(focus_ring(p))
-                            .tooltip(tip("New message (Ctrl+N)"))
+                            .tooltip(tip_string(format!("New message ({K_NEW_MSG})")))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.open_new_message_pane(window, cx);
                             }))
@@ -4450,7 +4616,10 @@ impl SkrivDesktopApp {
         let dist_from_bottom =
             self.messages_scroll.max_offset().y + self.messages_scroll.offset().y;
         let show_jump_bottom = self.history_has_newer
-            || (self.messages_scroll.max_offset().y > px(40.0) && dist_from_bottom > px(80.0));
+            || (!self.check_timeline_resize
+                && !self.pending_scroll_bottom
+                && self.messages_scroll.max_offset().y > px(40.0)
+                && dist_from_bottom > px(80.0));
 
         let weak_for_paste = cx.entity().downgrade();
 
@@ -4877,7 +5046,7 @@ impl SkrivDesktopApp {
                                     })
                                     .hover(move |s| s.bg(p.bg_surface_hover))
                                     .focus_visible(focus_ring(p))
-                                    .tooltip(tip("Find in conversation (Ctrl+F)"))
+                                    .tooltip(tip_string(format!("Find in conversation ({K_FIND})")))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         if this.thread_find_open {
                                             this.close_thread_find(Some(window), cx);
@@ -5620,7 +5789,9 @@ impl SkrivDesktopApp {
                                                 .justify_center()
                                                 .hover(move |s| s.bg(p.bg_surface_hover))
                                                 .focus_visible(focus_ring(p))
-                                                .tooltip(tip("Older match (Ctrl+G / Enter / ↑)"))
+                                                .tooltip(tip_string(format!(
+                                                    "Older match ({K_FIND_NEXT} / Enter / ↑)"
+                                                )))
                                                 .on_click(cx.listener(|this, _, window, cx| {
                                                     this.step_thread_find(-1, Some(window), cx);
                                                 }))
@@ -5659,9 +5830,9 @@ impl SkrivDesktopApp {
                                                 .justify_center()
                                                 .hover(move |s| s.bg(p.bg_surface_hover))
                                                 .focus_visible(focus_ring(p))
-                                                .tooltip(tip(
-                                                    "Newer match (Ctrl+Shift+G / Shift+Enter / ↓)",
-                                                ))
+                                                .tooltip(tip_string(format!(
+                                                    "Newer match ({K_FIND_PREV} / Shift+Enter / ↓)"
+                                                )))
                                                 .on_click(cx.listener(|this, _, window, cx| {
                                                     this.step_thread_find(1, Some(window), cx);
                                                 }))
@@ -5898,6 +6069,7 @@ impl SkrivDesktopApp {
                                                                         return;
                                                                     }
                                                                     cx.stop_propagation();
+                                                                    this.check_timeline_resize = true;
                                                                     let id_rm = id_rm.clone();
                                                                     let engine =
                                                                         this.engine.clone();
@@ -5959,6 +6131,7 @@ impl SkrivDesktopApp {
                                                                         return;
                                                                     }
                                                                     cx.stop_propagation();
+                                                                    this.check_timeline_resize = true;
                                                                     let id_rm = id_rm.clone();
                                                                     let engine =
                                                                         this.engine.clone();
@@ -5999,7 +6172,9 @@ impl SkrivDesktopApp {
                                             .justify_center()
                                             .hover(move |s| s.bg(p.bg_surface_hover))
                                             .focus_visible(focus_ring(p))
-                                            .tooltip(tip("Attach photo or file (Ctrl+Shift+A)"))
+                                            .tooltip(tip_string(format!(
+                                                "Attach photo or file ({K_ATTACH})"
+                                            )))
                                             .on_click(cx.listener(|this, _, window, cx| {
                                                 this.pick_attachment(window, cx);
                                             }))
@@ -7930,21 +8105,23 @@ impl SkrivDesktopApp {
                 )
             }
             Some(ModalKind::Shortcuts) => {
-                let rows: [(&str, &str); 14] = [
-                    ("Ctrl+K / Ctrl+P", "Global search & jump (chats, messages, commands)"),
-                    ("Ctrl+F", "Find inside current conversation"),
-                    ("Ctrl+G / Ctrl+Shift+G", "Next / previous match in conversation"),
-                    ("Ctrl+N", "New message / Group MMS"),
-                    ("Ctrl+R / F5", "Resync messages with phone"),
-                    ("Ctrl++ / Ctrl+- / Ctrl+0", "Zoom in / out / reset (80%–150%)"),
-                    ("Tab / Shift+Tab", "Navigate controls (↑/↓/Home/End in chat list)"),
-                    ("Alt+↑ / Alt+↓", "Previous / next conversation"),
-                    ("Ctrl+Shift+L", "Cycle System / Light / Dark mode"),
-                    ("Ctrl+V", "Paste clipboard image or file into composer"),
-                    ("Ctrl+Shift+A", "Attach photo or media file"),
-                    ("Enter / Shift+Enter", "Send message / insert newline"),
-                    ("PageUp / PageDown", "Scroll conversation history"),
-                    ("Esc", "Go back or close bar, compose view, dialog, or lightbox"),
+                let zoom_keys = format!("{K_ZOOM_IN} / {K_ZOOM_OUT} / {K_ZOOM_RESET}");
+                let find_step_keys = format!("{K_FIND_NEXT} / {K_FIND_PREV}");
+                let rows: [(String, &str); 14] = [
+                    (K_SEARCH_PAIR.into(), "Global search & jump (chats, messages, commands)"),
+                    (K_FIND.into(), "Find inside current conversation"),
+                    (find_step_keys, "Next / previous match in conversation"),
+                    (K_NEW_MSG.into(), "New message / Group MMS"),
+                    (format!("{K_RESYNC} / F5"), "Resync messages with phone"),
+                    (zoom_keys, "Zoom in / out / reset (80%–150%)"),
+                    ("Tab / Shift+Tab".into(), "Navigate controls (↑/↓/Home/End in chat list)"),
+                    (K_CYCLE_CHAT.into(), "Previous / next conversation"),
+                    (K_THEME.into(), "Cycle System / Light / Dark mode"),
+                    (K_PASTE.into(), "Paste clipboard image or file into composer"),
+                    (K_ATTACH.into(), "Attach photo or media file"),
+                    ("Enter / Shift+Enter".into(), "Send message / insert newline"),
+                    ("PageUp / PageDown".into(), "Scroll conversation history"),
+                    ("Esc".into(), "Go back or close bar, compose view, dialog, or lightbox"),
                 ];
                 let body = div()
                     .id("sc-scroll")
@@ -8184,7 +8361,9 @@ impl SkrivDesktopApp {
                                                         }
                                                     })
                                                     .focus_visible(focus_ring(p))
-                                                    .tooltip(tip("Zoom out (Ctrl+-)"))
+                                                    .tooltip(tip_string(format!(
+                                                        "Zoom out ({K_ZOOM_OUT})"
+                                                    )))
                                                     .text_xs()
                                                     .font_family(MONO_FONT_FAMILY)
                                                     .text_color(if at_min {
@@ -8193,13 +8372,15 @@ impl SkrivDesktopApp {
                                                         p.fg_primary
                                                     })
                                                     .on_click(cx.listener(|this, _, window, cx| {
-                                                        this.adjust_ui_scale(-0.1, window, cx);
+                                                        this.adjust_ui_scale(
+                                                            -0.1, false, window, cx,
+                                                        );
                                                     }))
                                                     .on_key_down(cx.listener(
                                                         |this, ev: &KeyDownEvent, window, cx| {
                                                             if is_activate_key(ev) {
                                                                 this.adjust_ui_scale(
-                                                                    -0.1, window, cx,
+                                                                    -0.1, false, window, cx,
                                                                 );
                                                                 cx.stop_propagation();
                                                             }
@@ -8221,17 +8402,21 @@ impl SkrivDesktopApp {
                                                     .border_color(gpui_kit::transparent_black())
                                                     .hover(move |s| s.bg(p.bg_surface_hover))
                                                     .focus_visible(focus_ring(p))
-                                                    .tooltip(tip("Reset to 100% (Ctrl+0)"))
+                                                    .tooltip(tip_string(format!(
+                                                        "Reset to 100% ({K_ZOOM_RESET})"
+                                                    )))
                                                     .font_family(MONO_FONT_FAMILY)
                                                     .text_xs()
                                                     .text_color(p.fg_primary)
                                                     .on_click(cx.listener(|this, _, window, cx| {
-                                                        this.set_ui_scale(1.0, window, cx);
+                                                        this.set_ui_scale(1.0, false, window, cx);
                                                     }))
                                                     .on_key_down(cx.listener(
                                                         |this, ev: &KeyDownEvent, window, cx| {
                                                             if is_activate_key(ev) {
-                                                                this.set_ui_scale(1.0, window, cx);
+                                                                this.set_ui_scale(
+                                                                    1.0, false, window, cx,
+                                                                );
                                                                 cx.stop_propagation();
                                                             }
                                                         },
@@ -8258,7 +8443,9 @@ impl SkrivDesktopApp {
                                                         }
                                                     })
                                                     .focus_visible(focus_ring(p))
-                                                    .tooltip(tip("Zoom in (Ctrl++)"))
+                                                    .tooltip(tip_string(format!(
+                                                        "Zoom in ({K_ZOOM_IN})"
+                                                    )))
                                                     .text_xs()
                                                     .font_family(MONO_FONT_FAMILY)
                                                     .text_color(if at_max {
@@ -8267,13 +8454,15 @@ impl SkrivDesktopApp {
                                                         p.fg_primary
                                                     })
                                                     .on_click(cx.listener(|this, _, window, cx| {
-                                                        this.adjust_ui_scale(0.1, window, cx);
+                                                        this.adjust_ui_scale(
+                                                            0.1, false, window, cx,
+                                                        );
                                                     }))
                                                     .on_key_down(cx.listener(
                                                         |this, ev: &KeyDownEvent, window, cx| {
                                                             if is_activate_key(ev) {
                                                                 this.adjust_ui_scale(
-                                                                    0.1, window, cx,
+                                                                    0.1, false, window, cx,
                                                                 );
                                                                 cx.stop_propagation();
                                                             }
@@ -8554,7 +8743,7 @@ impl SkrivDesktopApp {
                                                     .font_family(MONO_FONT_FAMILY)
                                                     .text_size(rems(10.5 / 16.))
                                                     .text_color(p.fg_muted)
-                                                    .child("Ctrl+/"),
+                                                    .child(K_SHORTCUTS),
                                             )
                                             .child(icons::chevron_right(13., p.fg_muted)),
                                     ),
@@ -8704,9 +8893,9 @@ impl SkrivDesktopApp {
                                                                                     .focus_visible(
                                                                                         focus_ring(p),
                                                                                     )
-                                                                                    .tooltip(tip(
-                                                                                        "Resync messages from phone (Ctrl+R)",
-                                                                                    ))
+                                                                                    .tooltip(tip_string(format!(
+                                                                                        "Resync messages from phone ({K_RESYNC})",
+                                                                                    )))
                                                                                     .on_click(
                                                                                         cx.listener(
                                                                                             |this,
@@ -9324,6 +9513,7 @@ impl Render for SkrivDesktopApp {
                 st.set_value(&remote_draft, window, cx);
             });
             self.suppress_draft_sync = false;
+            self.check_timeline_resize = true;
         }
         if let Some(ix) = self.pending_scroll_item.take() {
             let weak = cx.entity().downgrade();
@@ -9339,9 +9529,30 @@ impl Render for SkrivDesktopApp {
             window.on_next_frame(move |_, cx| {
                 let _ = weak.update(cx, |this, cx| {
                     this.messages_scroll.scroll_to_bottom();
+                    this.last_timeline_thread = this.selected_thread_id;
+                    let h = f32::from(this.messages_scroll.bounds().size.height);
+                    if h > 10.0 {
+                        this.last_timeline_h = Some(h);
+                    }
                     cx.notify();
                 });
             });
+        } else {
+            self.sync_timeline_resize();
+            if self.check_timeline_resize && !self.timeline_resize_scheduled {
+                self.timeline_resize_scheduled = true;
+                let weak = cx.entity().downgrade();
+                window.on_next_frame(move |_, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.check_timeline_resize = false;
+                        this.timeline_resize_scheduled = false;
+                        let shifted = this.sync_timeline_resize();
+                        if shifted {
+                            cx.notify();
+                        }
+                    });
+                });
+            }
         }
 
         let p = self.palette();
