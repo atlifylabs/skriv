@@ -252,11 +252,57 @@ object SkrivIcons {
         moveTo(5f, 12f); lineTo(10f, 17f); lineTo(19f, 7f)
     }
     val Settings = lineIcon("Settings") {
-        listOf(6f to 15f, 12f to 7f, 18f to 13f).forEach { (y, knob) ->
-            moveTo(3f, y); lineTo(knob - 2f, y)
-            moveTo(knob + 2f, y); lineTo(21f, y)
-            circle(knob, y, 2f)
-        }
+        moveTo(12.22f, 2f)
+        horizontalLineToRelative(-0.44f)
+        arcToRelative(2f, 2f, 0f, false, false, -2f, 2f)
+        verticalLineToRelative(0.18f)
+        arcToRelative(2f, 2f, 0f, false, true, -1f, 1.73f)
+        lineToRelative(-0.43f, 0.25f)
+        arcToRelative(2f, 2f, 0f, false, true, -2f, 0f)
+        lineToRelative(-0.15f, -0.08f)
+        arcToRelative(2f, 2f, 0f, false, false, -2.73f, 0.73f)
+        lineToRelative(-0.22f, 0.38f)
+        arcToRelative(2f, 2f, 0f, false, false, 0.73f, 2.73f)
+        lineToRelative(0.15f, 0.1f)
+        arcToRelative(2f, 2f, 0f, false, true, 1f, 1.72f)
+        verticalLineToRelative(0.51f)
+        arcToRelative(2f, 2f, 0f, false, true, -1f, 1.74f)
+        lineToRelative(-0.15f, 0.09f)
+        arcToRelative(2f, 2f, 0f, false, false, -0.73f, 2.73f)
+        lineToRelative(0.22f, 0.38f)
+        arcToRelative(2f, 2f, 0f, false, false, 2.73f, 0.73f)
+        lineToRelative(0.15f, -0.08f)
+        arcToRelative(2f, 2f, 0f, false, true, 2f, 0f)
+        lineToRelative(0.43f, 0.25f)
+        arcToRelative(2f, 2f, 0f, false, true, 1f, 1.73f)
+        verticalLineTo(20f)
+        arcToRelative(2f, 2f, 0f, false, false, 2f, 2f)
+        horizontalLineToRelative(0.44f)
+        arcToRelative(2f, 2f, 0f, false, false, 2f, -2f)
+        verticalLineToRelative(-0.18f)
+        arcToRelative(2f, 2f, 0f, false, true, 1f, -1.73f)
+        lineToRelative(0.43f, -0.25f)
+        arcToRelative(2f, 2f, 0f, false, true, 2f, 0f)
+        lineToRelative(0.15f, 0.08f)
+        arcToRelative(2f, 2f, 0f, false, false, 2.73f, -0.73f)
+        lineToRelative(0.22f, -0.39f)
+        arcToRelative(2f, 2f, 0f, false, false, -0.73f, -2.73f)
+        lineToRelative(-0.15f, -0.08f)
+        arcToRelative(2f, 2f, 0f, false, true, -1f, -1.74f)
+        verticalLineToRelative(-0.5f)
+        arcToRelative(2f, 2f, 0f, false, true, 1f, -1.74f)
+        lineToRelative(0.15f, -0.09f)
+        arcToRelative(2f, 2f, 0f, false, false, 0.73f, -2.73f)
+        lineToRelative(-0.22f, -0.38f)
+        arcToRelative(2f, 2f, 0f, false, false, -2.73f, -0.73f)
+        lineToRelative(-0.15f, 0.08f)
+        arcToRelative(2f, 2f, 0f, false, true, -2f, 0f)
+        lineToRelative(-0.43f, -0.25f)
+        arcToRelative(2f, 2f, 0f, false, true, -1f, -1.73f)
+        verticalLineTo(4f)
+        arcToRelative(2f, 2f, 0f, false, false, -2f, -2f)
+        close()
+        circle(12f, 12f, 3f)
     }
     // Matches Mudita Messages' & Still's composer photo icon: rounded square, sun, rolling hills.
     val Attach = lineIcon("Photo") {
@@ -516,16 +562,19 @@ fun BarAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/** The filled rounded-square primary action on the list screen (matches Still & Mudita Messages). */
+/** Outlined rounded-square primary header action aligned with Atlify's monochrome hairline system. */
 @Composable
 fun BarPrimary(icon: ImageVector, label: String, onClick: () -> Unit) {
     val palette = LocalSkrivPalette.current
     Box(Modifier.size(52.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(42.dp).background(palette.ink, RoundedCornerShape(10.dp)),
+            Modifier
+                .size(40.dp)
+                .background(palette.canvas, RoundedCornerShape(10.dp))
+                .border(2.dp, palette.ink, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, label, Modifier.size(26.dp), tint = palette.canvas)
+            Icon(icon, label, Modifier.size(24.dp), tint = palette.ink)
         }
     }
 }
