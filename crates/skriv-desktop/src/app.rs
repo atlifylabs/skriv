@@ -1,4 +1,4 @@
-//! Skriv Desktop main window view (GPUI Kit 1.2.0, Dark & Light modes, Still + Atlify UX).
+//! Skriv Desktop main window view (GPUI Kit 1.2.0, Dark & Light modes).
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -585,6 +585,11 @@ impl SkrivDesktopApp {
                 && !ver.trim().is_empty()
             {
                 app.demo_update_ver = Some(ver.trim().to_string());
+            }
+            if let Ok(draft) = std::env::var("SKRIV_DEMO_DRAFT")
+                && !draft.is_empty()
+            {
+                app.pending_composer_draft = Some(draft);
             }
             if let Ok(view) = std::env::var("SKRIV_DEMO_VIEW") {
                 match view.as_str() {
@@ -3479,13 +3484,18 @@ impl SkrivDesktopApp {
                         .items_center()
                         .gap_2()
                         .child(
+                            gpui_kit::component::Icon::empty()
+                                .data(include_bytes!("../assets/skriv.svg"))
+                                .size_4()
+                                .text_color(p.fg_primary),
+                        )
+                        .child(
                             div()
                                 .flex_shrink_0()
-                                .font_family(MONO_FONT_FAMILY)
-                                .text_xs()
+                                .text_sm()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(p.fg_primary)
-                                .child("SKRIV"),
+                                .child("Skriv"),
                         )
                         .child(
                             div()
