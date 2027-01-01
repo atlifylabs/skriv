@@ -6,9 +6,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use iroh::endpoint::{Connection, presets};
+use iroh::endpoint::Connection;
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
-use iroh::{Endpoint, EndpointAddr, EndpointId, TransportAddr};
+use iroh::{EndpointAddr, EndpointId, TransportAddr};
 use rand::RngCore;
 use skriv_proto::wire::{PairingTicket, read_frame, write_frame};
 use skriv_proto::{
@@ -132,15 +132,9 @@ impl SkrivSyncServer {
             let use_n0 = config.use_n0_preset;
             let direct_only = config.direct_only;
             async move {
-                let mut builder = if use_n0 && direct_only {
-                    Endpoint::builder(presets::N0DisableRelay)
-                } else if use_n0 {
-                    Endpoint::builder(presets::N0).relay_mode(crate::atlify_relay_mode())
-                } else {
-                    Endpoint::builder(presets::Minimal)
-                }
-                .secret_key(sk_clone)
-                .hooks(hook_clone);
+                let mut builder = crate::endpoint_builder(use_n0, direct_only, None)
+                    .secret_key(sk_clone)
+                    .hooks(hook_clone);
                 if try_fixed_port && use_n0 {
                     builder = builder
                         .bind_addr(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, DEFAULT_LAN_PORT))

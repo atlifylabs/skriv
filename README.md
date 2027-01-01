@@ -17,6 +17,12 @@
 | `crates/skriv-desktop` | Rust + `atlify-gpui` + `atlify-updater` | Native Windows, macOS, and Linux desktop client |
 | `android/` | Kotlin + Compose + MMD | Default SMS/MMS app (`com.atlify.skriv`, Android 12+) |
 
+## Direct-only sync
+
+Direct-only mode disables Iroh relays and public address publishing and lookup for
+Skriv sync. Pair while the devices can reach one another directly. If their addresses
+change and the saved connection no longer works, pair again on the same network.
+
 ## Desktop updates
 
 Skriv verifies the [signed manifest](https://releases.atlify.com/skriv/latest.json)

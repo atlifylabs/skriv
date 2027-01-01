@@ -4,11 +4,10 @@ pub mod auth;
 pub mod client;
 pub mod server;
 
-use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use iroh::{RelayMode, RelayUrl, SecretKey};
 
 pub use atlify_net::{ATLIFY_RELAY_URLS, ATLIFY_STATUS_URL};
@@ -62,24 +61,24 @@ pub fn now_ms() -> i64 {
 }
 
 pub fn load_or_create_secret_key(dir: &Path) -> Result<SecretKey> {
-    fs::create_dir_all(dir).context("create key directory")?;
-    let path = dir.join("iroh_node.key");
-    if path.exists() {
-        let bytes = fs::read(&path).context("read iroh_node.key")?;
-        if bytes.len() == 32 {
-            let mut arr = [0u8; 32];
-            arr.copy_from_slice(&bytes);
-            return Ok(SecretKey::from_bytes(&arr));
-        }
+    // Preserve Skriv's existing filename. A malformed key must never be replaced.
+    atlify_net::load_or_create_secret_key(&dir.join("iroh_node.key"))
+}
+
+/// Use the same discovery policy on the phone and the desktop, including rebinds.
+fn endpoint_builder(
+    use_n0_preset: bool,
+    direct_only: bool,
+    custom_relay: Option<&str>,
+) -> iroh::endpoint::Builder {
+    use iroh::endpoint::presets;
+    if use_n0_preset && !direct_only {
+        iroh::Endpoint::builder(presets::N0)
+            .relay_mode(atlify_relay_mode_with_override(custom_relay))
+    } else {
+        // N0DisableRelay retains public address publication and resolution.
+        iroh::Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled)
     }
-    let sk = SecretKey::generate();
-    fs::write(&path, sk.to_bytes()).context("write iroh_node.key")?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
-    }
-    Ok(sk)
 }
 
 #[cfg(test)]
@@ -399,6 +398,29 @@ mod integration_tests {
         Ok(())
     }
 
+    #[test]
+    fn refuses_to_replace_invalid_existing_device_identity() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!("skriv-key-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir)?;
+        let path = dir.join("iroh_node.key");
+        std::fs::write(&path, b"invalid")?;
+        assert!(crate::load_or_create_secret_key(&dir).is_err());
+        assert_eq!(std::fs::read(&path)?, b"invalid");
+        std::fs::remove_dir_all(&dir)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn direct_only_has_no_public_address_lookup_or_relays() -> Result<()> {
+        let ep = crate::endpoint_builder(true, true, Some("https://example.invalid"))
+            .bind()
+            .await?;
+        assert!(ep.address_lookup()?.is_empty());
+        assert!(ep.addr().relay_urls().next().is_none());
+        ep.close().await;
+        Ok(())
+    }
+
     #[tokio::test]
     async fn reverse_qr_pairing_phone_scans_desktop_and_syncs() -> Result<()> {
         let phone_dir =
@@ -427,14 +449,17 @@ mod integration_tests {
             ServerConfig {
                 phone_name: "Mudita Kompakt".into(),
                 my_number: None,
-                use_n0_preset: false,
-                direct_only: false,
+                use_n0_preset: true,
+                direct_only: true,
             },
         )
         .await?;
 
         let (tx, rx) = async_channel::unbounded();
-        let desktop = SkrivDesktopEngine::start(SkrivStore::open(&desk_dir)?, tx, false).await?;
+        let desktop_store = SkrivStore::open(&desk_dir)?;
+        desktop_store.set_meta("direct_only", "1")?;
+        let desktop = SkrivDesktopEngine::start(desktop_store, tx, true).await?;
+        assert!(desktop.is_direct_only());
 
         // Desktop displays QR ticket -> phone scans & calls pair_with_desktop
         let qr_ticket = desktop.begin_qr_pairing("My PC".into(), 180).await?;

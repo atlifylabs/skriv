@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
 use async_channel::Sender;
-use iroh::endpoint::{Connection, ConnectionError, IdleTimeout, QuicTransportConfig, presets};
+use iroh::endpoint::{Connection, ConnectionError, IdleTimeout, QuicTransportConfig};
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
 use iroh::{Endpoint, EndpointAddr, TransportAddr};
 use rand::RngCore;
@@ -196,30 +196,12 @@ async fn bind_desktop_endpoint(
     let sk = load_or_create_secret_key(store.data_dir())?;
     let transport = desktop_transport_config();
     let custom_opt = (!custom_relay.trim().is_empty()).then_some(custom_relay.trim());
-    let ep = if use_n0_preset && direct_only {
-        Endpoint::builder(presets::N0DisableRelay)
-            .secret_key(sk)
-            .transport_config(transport)
-            .bind()
-            .await
-            .context("bind desktop iroh N0DisableRelay endpoint")?
-    } else if use_n0_preset {
-        Endpoint::builder(presets::N0)
-            .relay_mode(crate::atlify_relay_mode_with_override(custom_opt))
-            .secret_key(sk)
-            .transport_config(transport)
-            .bind()
-            .await
-            .context("bind desktop iroh N0 endpoint")?
-    } else {
-        Endpoint::builder(presets::Minimal)
-            .secret_key(sk)
-            .transport_config(transport)
-            .bind()
-            .await
-            .context("bind desktop iroh Minimal endpoint")?
-    };
-    Ok(ep)
+    crate::endpoint_builder(use_n0_preset, direct_only, custom_opt)
+        .secret_key(sk)
+        .transport_config(transport)
+        .bind()
+        .await
+        .context("bind desktop Iroh endpoint")
 }
 
 impl SkrivDesktopEngine {
