@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish or attach artifacts to (e.g. v0.1.0)'
+        description: 'Existing release tag to build (e.g. v0.2.1)'
         required: true
       platforms:
         description: 'Which platforms to build (all, macos, desktop, android)'
@@ -125,6 +125,7 @@ jobs:
             echo "ERROR: SKRIV_KEYSTORE_B64 and SKRIV_KEYSTORE_PASSWORD are required for release APKs." >&2
             exit 1
           fi
+          export CFLAGS="-ffile-prefix-map=$HOME=/build -ffile-prefix-map=$GITHUB_WORKSPACE=/build"
           (export RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$GITHUB_WORKSPACE=/build"; cd crates/skriv-ffi && boltffi pack android --release)
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           printf '%s' "$SKRIV_KEYSTORE_B64" | base64 -d > android/release.keystore
@@ -199,6 +200,7 @@ jobs:
           ATLIFY_RELAY_TOKEN: ${{ secrets.ATLIFY_RELAY_TOKEN }}
           VER: ${{ needs.meta.outputs.ver }}
         run: |
+          export CFLAGS="-ffile-prefix-map=$HOME=/build -ffile-prefix-map=$GITHUB_WORKSPACE=/build"
           RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$GITHUB_WORKSPACE=/build" cargo build --release --locked --features self-update --target aarch64-apple-darwin -p skriv-desktop
           mkdir -p "dist/Skriv.app/Contents/MacOS" "dist/Skriv.app/Contents/Resources"
           cp target/aarch64-apple-darwin/release/skriv-desktop "dist/Skriv.app/Contents/MacOS/Skriv"
@@ -282,6 +284,7 @@ jobs:
           ATLIFY_RELAY_TOKEN: ${{ secrets.ATLIFY_RELAY_TOKEN }}
           VER: ${{ needs.meta.outputs.ver }}
         run: |
+          export CFLAGS="-ffile-prefix-map=$HOME=/build -ffile-prefix-map=$GITHUB_WORKSPACE=/build"
           RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$GITHUB_WORKSPACE=/build" cargo build --release --locked --features self-update -p skriv-desktop
           mkdir -p "dist/skriv-${VER}-linux-x86_64"
           cp target/release/skriv-desktop "dist/skriv-${VER}-linux-x86_64/skriv"
@@ -294,8 +297,8 @@ jobs:
           name: skriv-linux
           path: dist/skriv-*-linux-x86_64.tar.gz
 
-  publish:
-    name: Sign and publish Skriv
+  bundle:
+    name: Sign and stage Skriv
     needs: [meta, android, windows, macos, linux]
     if: >-
       needs.meta.result == 'success' && !cancelled() &&
@@ -304,7 +307,7 @@ jobs:
        needs.macos.result == 'success' || needs.linux.result == 'success')
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: read
       models: read
     env:
       TAG: ${{ needs.meta.outputs.tag }}
@@ -331,6 +334,7 @@ jobs:
           cargo install gpui-updater-release --version '=0.5.4' --features cli --locked
       - uses: actions/download-artifact@v4
         with:
+          pattern: skriv-*
           path: release-assets
           merge-multiple: true
       - name: Fetch prior checksums and binaries for a partial rebuild
@@ -344,22 +348,14 @@ jobs:
         env:
           MINISIGN_KEY: ${{ secrets.SKRIV_MINISIGN_KEY }}
         run: standards/scripts/sign-desktop.sh skriv "$TAG" release/minisign.pub release-assets prior
-      - name: Publish verified artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/* -R "$REPO" --clobber
-          else
-            flags=()
-            if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
-            notes=(--generate-notes)
-            path="$RUNNER_TEMP/release-notes.md"
-            if python3 scripts/generate_release_notes.py --ref "$TAG" --out "$path" && [[ -s "$path" ]]; then
-              notes=(--notes-file "$path")
-            fi
-            gh release create "$TAG" release-assets/* -R "$REPO" --verify-tag \
-              --title "Skriv ${TAG#v}" "${notes[@]}" "${flags[@]}" --draft
-            gh release edit "$TAG" -R "$REPO" --draft=false
-          fi
+
+      # Publish the reviewed bundle from the maintainer account. Actions has no release write access.
+      - name: Stage files for maintainer publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: release-assets/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true

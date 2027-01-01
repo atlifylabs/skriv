@@ -17,8 +17,8 @@ android {
         applicationId = "com.atlify.skriv"
         minSdk = 31
         targetSdk = 31
-        versionCode = 2000
-        versionName = "0.2.0"
+        versionCode = 2001
+        versionName = "0.2.1"
         manifestPlaceholders["appLabel"] = "Skriv"
         ndk {
             abiFilters += if (project.hasProperty("emulator")) {
