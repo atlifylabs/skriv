@@ -1,6 +1,6 @@
-# <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/atlifylabs/standards/main/assets/logos/skriv-dark.svg"><img src="https://raw.githubusercontent.com/atlifylabs/standards/main/assets/logos/skriv-light.svg" width="40" height="40" align="center" alt=""></picture> Skriv
+# <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/atlifylabs/standards/main/assets/logos/skriv-dark.svg"><img src="https://raw.githubusercontent.com/atlifylabs/standards/main/assets/logos/skriv-light.svg" width="40" height="40" align="center" alt=""></picture> Skriv (Write)
 
-> **Write** (*skriv*) · Minimal E-Ink SMS and MMS for the Mudita Kompakt, paired peer-to-peer over Iroh 1.7 to a native GPUI desktop client with live Loro CRDT draft sync.
+> Minimal E-Ink SMS and MMS for the Mudita Kompakt, paired peer-to-peer over Iroh 1.7 to a native GPUI desktop client with live Loro CRDT draft sync.
 
 [atlify.com/skriv](https://atlify.com/skriv) · [Releases](https://github.com/atlifylabs/skriv/releases/latest) · [Relay Status](https://atlify.com/status) · `Apache-2.0`
 
