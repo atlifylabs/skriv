@@ -24,6 +24,40 @@ fn render(tree: &usvg::Tree, side: u32) -> Result<RgbaImage> {
     RgbaImage::from_raw(side, side, rgba).context("wrong buffer size")
 }
 
+/// Windows uses the small icons in menus and taskbars. Preserve the traditional
+/// bottom-up BGRA device-independent bitmap and DWORD-aligned transparency mask.
+fn dib(icon: &RgbaImage) -> Vec<u8> {
+    let (width, height) = icon.dimensions();
+    let stride = width.div_ceil(32) * 4;
+    let mut bytes = Vec::new();
+    for value in [
+        40,
+        width,
+        height * 2,
+        (32 << 16) | 1,
+        0,
+        width * height * 4,
+        0,
+        0,
+        0,
+        0,
+    ] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    let mut mask = vec![0; (height * stride) as usize];
+    for (y, row) in icon.rows().rev().enumerate() {
+        for (x, pixel) in row.enumerate() {
+            let [r, g, b, a] = pixel.0;
+            bytes.extend_from_slice(&[b, g, r, a]);
+            if a == 0 {
+                mask[y * stride as usize + x / 8] |= 0x80 >> (x % 8);
+            }
+        }
+    }
+    bytes.extend_from_slice(&mask);
+    bytes
+}
+
 fn main() -> Result<()> {
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);
     let source = args
@@ -47,12 +81,11 @@ fn main() -> Result<()> {
     let mut frames = Vec::new();
     for side in SIZES {
         let img = render(&tree, side)?;
-        frames.push(IcoFrame::as_png(
-            img.as_raw(),
-            side,
-            side,
-            ExtendedColorType::Rgba8,
-        )?);
+        frames.push(if side == 256 {
+            IcoFrame::as_png(img.as_raw(), side, side, ExtendedColorType::Rgba8)?
+        } else {
+            IcoFrame::with_encoded(dib(&img), side, side, ExtendedColorType::Rgba8)?
+        });
     }
     IcoEncoder::new(std::fs::File::create(ico)?).encode_images(&frames)?;
     if docs.extension().is_some_and(|ext| ext == "png") {
@@ -73,4 +106,18 @@ fn main() -> Result<()> {
         opaque.save(ios)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bottom_up_frame_with_aligned_mask() {
+        let mut image = RgbaImage::new(2, 2);
+        image.put_pixel(0, 1, image::Rgba([4, 5, 6, 255]));
+        let frame = dib(&image);
+        assert_eq!(frame.len(), 40 + 16 + 8);
+        assert_eq!(&frame[40..44], &[6, 5, 4, 255]);
+        assert_eq!(&frame[56..], &[64, 0, 0, 0, 192, 0, 0, 0]);
+    }
 }
