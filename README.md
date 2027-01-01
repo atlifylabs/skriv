@@ -10,7 +10,7 @@
 
 | Component | Stack | Responsibility |
 |---|---|---|
-| `crates/skriv-proto` | Rust + Postcard | Wire protocol (`/atlify/skriv/sync/1`), MMS PDU codec, SMS reaction folding |
+| `crates/skriv-proto` | Rust + Postcard | Wire protocol (`/kongeskog/skriv/1`), MMS PDU codec, SMS reaction folding |
 | `crates/skriv-store` | Rust + SQLite + Loro 1.21 | Local message/attachment store, FTS5 search, CRDT draft sync |
 | `crates/skriv-sync` | Rust + `atlify-net` + Iroh 1.7 | Encrypted P2P sync server/client, QR pairing, offline outbox |
 | `crates/skriv-ffi` | Rust + BoltFFI 0.32 | JNI bindings bridging `skriv-sync` into Android |
@@ -29,10 +29,14 @@ mbx clippy --workspace --all-targets -- -D warnings
 # Desktop release binary
 mbx build --release -p skriv-desktop
 
-# Android APK (requires Android NDK 27, BoltFFI CLI, Gradle)
+# Android APK with Android NDK 27.1.12297006, boltffi_cli 0.32.1 and Gradle
+# The script packs the native libraries, runs release unit tests and assembles the APK.
 ./scripts/pack-android.sh
-(cd android && gradle testReleaseUnitTest)
 ```
+
+## Pairing compatibility
+
+Skriv reads `skriv-pair:` tickets and negotiates `/kongeskog/skriv/pair/1` or `/kongeskog/skriv/rpair/1`. Retain those wire identifiers across package and brand changes. The generic SDK ticket and Heim replica protocol use different formats.
 
 ## Technical Notes
 
