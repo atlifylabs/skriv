@@ -17,6 +17,13 @@
 | `crates/skriv-desktop` | Rust + `atlify-gpui` + `atlify-updater` | Native Windows, macOS, and Linux desktop client |
 | `android/` | Kotlin + Compose + MMD | Default SMS/MMS app (`com.atlify.skriv`, Android 12+) |
 
+## Desktop updates
+
+Skriv verifies the [signed manifest](https://releases.atlify.com/skriv/latest.json)
+and the installer against the [public key](release/minisign.pub) embedded in the app.
+For manual downloads, verify `SHA256SUMS.txt.minisig` with this key before using
+`SHA256SUMS.txt` to check the downloaded file.
+
 ## Quickstart
 
 Local Rust builds use [`mr-boxington`](https://github.com/jdx/mr-boxington) (`mbx`) to share compiled artifacts across Atlify repositories. Standard `cargo` works as well.

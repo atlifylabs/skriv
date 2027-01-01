@@ -39,12 +39,13 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           TAG="${INPUT_TAG:-$REF_NAME}"
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "Invalid release tag: $TAG" >&2
             exit 1
           fi
           VER="${TAG#v}"
           PLAT="${INPUT_PLAT:-all}"
+          case "$PLAT" in all|macos|desktop|android) ;; *) exit 1 ;; esac
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "ver=${VER}" >> "$GITHUB_OUTPUT"
 
@@ -83,7 +84,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.tag }}
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
+          persist-credentials: false
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -123,7 +125,7 @@ jobs:
             echo "ERROR: SKRIV_KEYSTORE_B64 and SKRIV_KEYSTORE_PASSWORD are required for release APKs." >&2
             exit 1
           fi
-          (export RUSTFLAGS="--remap-path-prefix=$HOME=/build"; cd crates/skriv-ffi && boltffi pack android --release)
+          (export RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$GITHUB_WORKSPACE=/build"; cd crates/skriv-ffi && boltffi pack android --release)
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           printf '%s' "$SKRIV_KEYSTORE_B64" | base64 -d > android/release.keystore
           echo "skriv.keystore.password=$SKRIV_KEYSTORE_PASSWORD" >> android/local.properties
@@ -137,6 +139,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: skriv-android
           path: dist/skriv-*-android-arm64.apk
 
@@ -148,7 +151,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.tag }}
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -158,7 +162,7 @@ jobs:
           ATLIFY_RELAY_TOKEN: ${{ secrets.ATLIFY_RELAY_TOKEN }}
           VER: ${{ needs.meta.outputs.ver }}
         run: |
-          $env:RUSTFLAGS = "--remap-path-prefix=$($env:USERPROFILE)=/build"
+          $env:RUSTFLAGS = "--remap-path-prefix=$($env:USERPROFILE)=/build --remap-path-prefix=$($env:GITHUB_WORKSPACE)=/build"
           cargo build --release --locked --features self-update -p skriv-desktop
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item target/release/skriv-desktop.exe "dist/skriv-${env:VER}-windows-x86_64.exe"
@@ -166,6 +170,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: skriv-windows
           path: |
             dist/skriv-*-windows-x86_64.exe
@@ -179,7 +184,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.tag }}
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -193,7 +199,7 @@ jobs:
           ATLIFY_RELAY_TOKEN: ${{ secrets.ATLIFY_RELAY_TOKEN }}
           VER: ${{ needs.meta.outputs.ver }}
         run: |
-          RUSTFLAGS="--remap-path-prefix=$HOME=/build" cargo build --release --locked --features self-update --target aarch64-apple-darwin -p skriv-desktop
+          RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$GITHUB_WORKSPACE=/build" cargo build --release --locked --features self-update --target aarch64-apple-darwin -p skriv-desktop
           mkdir -p "dist/Skriv.app/Contents/MacOS" "dist/Skriv.app/Contents/Resources"
           cp target/aarch64-apple-darwin/release/skriv-desktop "dist/Skriv.app/Contents/MacOS/Skriv"
           chmod +x "dist/Skriv.app/Contents/MacOS/Skriv"
@@ -246,6 +252,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: skriv-macos
           path: dist/skriv-*-macos-arm64.dmg
 
@@ -257,7 +264,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.tag }}
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
+          persist-credentials: false
 
       - name: Install Linux GPUI dependencies
         run: |
@@ -274,7 +282,7 @@ jobs:
           ATLIFY_RELAY_TOKEN: ${{ secrets.ATLIFY_RELAY_TOKEN }}
           VER: ${{ needs.meta.outputs.ver }}
         run: |
-          RUSTFLAGS="--remap-path-prefix=$HOME=/build" cargo build --release --locked --features self-update -p skriv-desktop
+          RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$GITHUB_WORKSPACE=/build" cargo build --release --locked --features self-update -p skriv-desktop
           mkdir -p "dist/skriv-${VER}-linux-x86_64"
           cp target/release/skriv-desktop "dist/skriv-${VER}-linux-x86_64/skriv"
           cp crates/skriv-desktop/assets/skriv.png "dist/skriv-${VER}-linux-x86_64/skriv.png"
@@ -282,116 +290,76 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: skriv-linux
           path: dist/skriv-*-linux-x86_64.tar.gz
 
   publish:
-    name: Sign & Publish GitHub Release
+    name: Sign and publish Skriv
     needs: [meta, android, windows, macos, linux]
-    if: always() && (needs.android.result == 'success' || needs.windows.result == 'success' || needs.macos.result == 'success' || needs.linux.result == 'success')
-    runs-on: ubuntu-latest
+    if: >-
+      needs.meta.result == 'success' && !cancelled() &&
+      !contains(needs.*.result, 'failure') &&
+      (needs.android.result == 'success' || needs.windows.result == 'success' ||
+       needs.macos.result == 'success' || needs.linux.result == 'success')
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
       models: read
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+      REPO: ${{ github.repository }}
     steps:
-      - name: Checkout repository (full history for release notes)
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
+          persist-credentials: false
           fetch-depth: 0
-
+      - uses: actions/checkout@v4
+        with:
+          repository: atlifylabs/standards
+          ref: b92512bba6c023e61d295ed20847d6fe007081d8
+          path: standards
+          persist-credentials: false
+          sparse-checkout: scripts/sign-desktop.sh
+          sparse-checkout-cone-mode: false
       - uses: dtolnay/rust-toolchain@stable
-
-      - name: Install gpui-updater-release CLI
-        run: cargo install gpui-updater-release --version 0.5.4 --features cli --locked
-
+      - name: Install release tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends minisign
+          cargo install gpui-updater-release --version '=0.5.4' --features cli --locked
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
-
-      - name: Sign release artifacts, generate latest.json & publish
+      - name: Fetch prior checksums and binaries for a partial rebuild
+        if: contains(needs.*.result, 'skipped')
         env:
           GH_TOKEN: ${{ github.token }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SKRIV_MINISIGN_KEY: ${{ secrets.SKRIV_MINISIGN_KEY }}
-          MINISIGN_PUBLIC_KEY: RWQq1wtFvpMjR//KjLcx9GOl4A7J2WI6kyLFrQdu9YA1H0Y4x+iCLfpE
-          TAG: ${{ needs.meta.outputs.tag }}
-          VER: ${{ needs.meta.outputs.ver }}
-          REPO: ${{ github.repository }}
+        run: |
+          gh release download "$TAG" -R "$REPO" -D prior -p SHA256SUMS.txt -p SHA256SUMS.txt.minisig \
+            -p '*.dmg' -p '*.exe' -p '*.tar.gz' -p '*.zip' -p '*.apk'
+      - name: Verify inputs and sign the installers, manifest and checksums
+        env:
+          MINISIGN_KEY: ${{ secrets.SKRIV_MINISIGN_KEY }}
+        run: standards/scripts/sign-desktop.sh skriv "$TAG" release/minisign.pub release-assets prior
+      - name: Publish verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          REPO_ROOT="$(pwd)"
-          cd release-assets
-
-          # Sign desktop updater artifacts with version-bound minisign signatures
-          if [ -n "$SKRIV_MINISIGN_KEY" ]; then
-            SIGN_TARGETS=()
-            for f in "skriv-${VER}-windows-x86_64.exe" "skriv-${VER}-macos-arm64.dmg" "skriv-${VER}-linux-x86_64.tar.gz"; do
-              [ -f "$f" ] && SIGN_TARGETS+=("$f")
-            done
-            if [ "${#SIGN_TARGETS[@]}" -gt 0 ]; then
-              gpui-updater-release sign minisign \
-                --key-env SKRIV_MINISIGN_KEY \
-                --public-key "$MINISIGN_PUBLIC_KEY" \
-                --version "$VER" \
-                "${SIGN_TARGETS[@]}"
-
-              # Build signed static manifest (latest.json + latest.json.minisig) for in-app updates
-              mkdir -p manifest-dist
-              for f in "${SIGN_TARGETS[@]}"; do
-                cp "$f" "$f.minisig" manifest-dist/
-              done
-              gpui-updater-release manifest \
-                --base-url "https://github.com/${REPO}" \
-                --download-base "https://github.com/${REPO}/releases/download/${TAG}" \
-                --tag "$TAG" \
-                --app-id com.atlify.skriv \
-                --channel stable \
-                --expires-days 180 \
-                --release-url "https://github.com/${REPO}/releases/tag/${TAG}" \
-                --signatures required \
-                --signature-style both \
-                --dist manifest-dist \
-                --out latest.json
-              rm -rf manifest-dist
-
-              gpui-updater-release sign minisign \
-                --key-env SKRIV_MINISIGN_KEY \
-                --public-key "$MINISIGN_PUBLIC_KEY" \
-                --version "$VER" \
-                latest.json
-            fi
-          fi
-
-          # Always regenerate SHA256SUMS.txt across the complete binary asset set
-          shopt -s nullglob
-          BIN_FILES=(skriv-*.apk skriv-*.exe skriv-*.zip skriv-*.dmg skriv-*.tar.gz)
-          if [ "${#BIN_FILES[@]}" -gt 0 ]; then
-            sha256sum "${BIN_FILES[@]}" > SHA256SUMS.txt
-            if [ -n "$SKRIV_MINISIGN_KEY" ]; then
-              gpui-updater-release sign minisign \
-                --key-env SKRIV_MINISIGN_KEY \
-                --public-key "$MINISIGN_PUBLIC_KEY" \
-                --version "$VER" \
-                SHA256SUMS.txt
-            fi
-          fi
-
-          # Publish atomically via draft -> upload -> publish (or update existing release cleanly)
-          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" * --repo "$REPO" --clobber
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* -R "$REPO" --clobber
           else
-            NOTES_FILE="$RUNNER_TEMP/ai-release-notes.md"
-            if (cd "$REPO_ROOT" && python3 scripts/generate_release_notes.py --ref "$TAG" --out "$NOTES_FILE") && [ -s "$NOTES_FILE" ]; then
-              gh release create "$TAG" * --repo "$REPO" \
-                --title "Skriv ${VER}" \
-                --notes-file "$NOTES_FILE" \
-                --draft
-            else
-              gh release create "$TAG" * --repo "$REPO" \
-                --title "Skriv ${VER}" \
-                --generate-notes \
-                --draft
+            flags=()
+            if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+            notes=(--generate-notes)
+            path="$RUNNER_TEMP/release-notes.md"
+            if python3 scripts/generate_release_notes.py --ref "$TAG" --out "$path" && [[ -s "$path" ]]; then
+              notes=(--notes-file "$path")
             fi
-            gh release edit "$TAG" --repo "$REPO" --draft=false
+            gh release create "$TAG" release-assets/* -R "$REPO" --verify-tag \
+              --title "Skriv ${TAG#v}" "${notes[@]}" "${flags[@]}" --draft
+            gh release edit "$TAG" -R "$REPO" --draft=false
           fi

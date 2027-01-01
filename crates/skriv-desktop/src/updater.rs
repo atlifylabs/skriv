@@ -13,8 +13,8 @@ pub use atlify_updater::{
 /// Fallback Releases page for manual / package-manager-owned installs.
 pub const RELEASES_URL: &str = "https://releases.atlify.com/skriv";
 
-/// Hardcoded minisign public key embedded in Skriv builds; private key lives only in release CI.
-pub const MINISIGN_PUBLIC_KEY: &str = "RWQq1wtFvpMjR//KjLcx9GOl4A7J2WI6kyLFrQdu9YA1H0Y4x+iCLfpE";
+/// Public key shared with the release job.
+pub const MINISIGN_PUBLIC_KEY: &str = include_str!("../../../release/minisign.pub").trim_ascii();
 
 pub const APP_ID: &str = "com.atlify.skriv";
 

@@ -22,8 +22,8 @@ from pathlib import Path
 
 MODELS_ENDPOINT = "https://models.github.ai/inference/chat/completions"
 DEFAULT_MODEL = "openai/gpt-4o-mini"
-USER_AGENT = "Skriv-ReleaseNotes/1.0 (+https://github.com/kongeskog/skriv)"
-REPO_URL = "https://github.com/kongeskog/skriv"
+USER_AGENT = "Skriv-ReleaseNotes/1.0 (+https://github.com/atlifylabs/skriv)"
+REPO_URL = "https://github.com/atlifylabs/skriv"
 MAX_CONTEXT_CHARS = 6000
 HTTP_TIMEOUT = 30
 
