@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
- * Conversation list matching Still & Mudita Messages:
+ * Conversation list matching Hvisk and Mudita Messages:
  * 72dp rows, solid black 10dp unread dot, 1dp solid divider closing pinned threads,
  * archived row at the end, and long-press haptic actions.
  */
@@ -312,7 +312,7 @@ private fun buildTimelineRows(messages: List<UiMessage>, isGroup: Boolean): List
 }
 
 /**
- * Conversation screen matching Still & Mudita Messages:
+ * Conversation screen matching Hvisk and Mudita Messages:
  * - Bottom-anchored `reverseLayout = true` LazyColumn (zero top flash, photos grow upward, keyboard stays pinned)
  * - 3-minute burst grouping with exact 12dp / 4dp / 0dp tail corners and 2dp outgoing / 1dp incoming white-filled borders
  * - Borderless Mudita composer with photo icon on the left, drawn opening cursor, and outlined SquareButton Send on right
@@ -425,7 +425,7 @@ fun ChatScreen(
                                     row.groupedWithPrev -> 4.dp
                                     else -> 16.dp
                                 }
-                                StillBubble(
+                                MessageBubble(
                                     row = row,
                                     showSender = thread.isGroup && row.msg.incoming,
                                     topGap = topGap,
@@ -463,7 +463,7 @@ fun ChatScreen(
                 }
             }
         }
-        StillComposer(
+        MessageComposer(
             conversationKey = thread.id,
             externalDraft = draft,
             onDraftChange = onDraftChange,
@@ -569,7 +569,7 @@ private fun StagedDraftPreviewTile(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun StillBubble(
+private fun MessageBubble(
     row: TimelineRow.Bubble,
     showSender: Boolean,
     topGap: Dp,
@@ -587,7 +587,7 @@ private fun StillBubble(
         onLongPress()
     }
 
-    // Exact Still corner geometry: 12dp corners, 4dp inner burst seams, 0dp tail on last single/burst outgoing.
+    // Use 12dp corners, 4dp between consecutive messages and a square tail on the last outgoing bubble.
     val shape = if (outgoing) {
         RoundedCornerShape(
             topStart = 12.dp,
@@ -756,7 +756,7 @@ private fun BubblePhoto(
 }
 
 @Composable
-private fun StillComposer(
+private fun MessageComposer(
     conversationKey: Any,
     externalDraft: String,
     onDraftChange: (String) -> Unit,
@@ -813,7 +813,7 @@ private fun StillComposer(
                     imeAction = ImeAction.Default,
                 ),
                 maxLines = 4,
-                // Borderless like Still & Mudita Messages: top and bottom rules bound the composer.
+                // Top and bottom rules frame the composer.
                 colors = run {
                     val palette = LocalSkrivPalette.current
                     TextFieldDefaultsMMD.colors(
@@ -835,7 +835,7 @@ private fun StillComposer(
     }
 }
 
-/** Matches Still's & Mudita Messages' opening cursor without raising the keyboard. */
+/** Show the cursor on opening without bringing up the keyboard. */
 @Composable
 private fun DrawnCursor() {
     val palette = LocalSkrivPalette.current
@@ -1026,7 +1026,7 @@ fun ThreadDetailsScreen(
     }
 }
 
-/** Exact Still SearchScreen: live auto-focused SearchBarScreen filtering threads + messages together. */
+/** Filter conversations and messages together as the user types. */
 @Composable
 fun SearchScreen(
     threads: List<UiThread> = emptyList(),
@@ -1502,7 +1502,7 @@ fun PhotoViewerScreen(
 }
 
 /**
- * Exact Still full-screen message action sheet opened on long-press of any bubble (text or media).
+ * Full-screen message action sheet opened on long-press of any bubble (text or media).
  * Full screen instead of an overlay popup so e-ink never ghosts.
  */
 @Composable
@@ -1641,7 +1641,7 @@ fun MessageActionsScreen(
 }
 
 /**
- * Exact Still full-screen conversation action menu opened on long-press of a thread in the list.
+ * Full-screen conversation action menu opened on long-press of a thread in the list.
  */
 @Composable
 fun ChatActionsScreen(

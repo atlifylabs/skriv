@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Skriv — SMS &amp; MMS for Mudita Kompakt</title>
   <meta name="description" content="Minimal E-Ink SMS and MMS app for the Mudita Kompakt with direct peer-to-peer sync to Windows, macOS, and Linux." />
+  <link rel="canonical" href="https://www.atlify.com/skriv" />
   <link rel="icon" type="image/png" href="icon.png" />
   <style>
     :root {
@@ -115,7 +116,7 @@
 
     /* Intro */
     .intro {
-      padding: 56px 0 40px;
+      padding-block: 56px 40px;
     }
     .intro h1 {
       font-size: clamp(1.9rem, 3.8vw, 2.75rem);
@@ -170,8 +171,15 @@
       overflow: hidden;
       border: 1px solid var(--border);
       box-shadow: var(--shadow);
-      background: #0b0d12;
+      background: var(--surface-subtle);
+      display: grid;
+      grid-template-columns: 2.32fr 1fr;
+      align-items: center;
+      gap: 1.25%;
+      padding: 1.25%;
     }
+    #demo-playback { margin-top: 12px; }
+    .demo-frame picture { min-width: 0; border: 1px solid var(--border); }
     .demo-frame img {
       display: block;
       width: 100%;
@@ -269,7 +277,7 @@
       width: 100%;
       height: auto;
       border-radius: 10px;
-      background: #ffffff;
+      background: var(--surface);
     }
     figure {
       display: flex;
@@ -329,7 +337,7 @@
     }
     .sync-stage {
       position: relative;
-      background-color: #0b0d12;
+      background-color: var(--bg);
       background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
       background-size: 20px 20px;
       padding: 20px 16px 14px;
@@ -474,6 +482,13 @@
     }
     footer a:hover { color: var(--fg); }
 
+    @media (max-width: 400px) {
+      .container { padding-inline: 14px; }
+      .brand, .nav { gap: 6px; }
+      .nav-links { gap: 10px; font-size: 13px; }
+      .intro { padding-block: 32px; }
+      .demo-frame { gap: 4px; padding: 4px; }
+    }
     @media (max-width: 720px) {
       .desktop-gallery { grid-template-columns: 1fr; }
       .nav-links a.hide-sm { display: none; }
@@ -492,7 +507,7 @@
         <a class="hide-sm" href="#sync">How sync works</a>
         <a class="hide-sm" href="#screenshots">Screenshots</a>
         <a href="#download">Download</a>
-        <a href="https://github.com/kongeskog/skriv">GitHub</a>
+        <a href="https://github.com/atlifylabs/skriv">GitHub</a>
         <button class="theme-btn" id="themeToggle" type="button">Theme</button>
       </nav>
     </div>
@@ -502,20 +517,28 @@
     <div class="container intro">
       <h1>SMS &amp; MMS for Mudita Kompakt, synced to your desktop.</h1>
       <p>
-        An E-Ink messaging app for the Mudita Kompakt paired directly to a native desktop client for Windows, macOS, and Linux. Scan a QR code once to read and reply from your computer — no accounts or cloud servers.
+        An E-Ink messaging app for the Mudita Kompakt paired directly to a native desktop client for Windows, macOS, and Linux. Scan a QR code once to read and reply from your computer. No accounts or cloud servers are needed.
       </p>
       <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-android-arm64.apk">Download Kompakt APK</a>
+        <a id="download-apk" class="btn btn-primary" href="https://github.com/atlifylabs/skriv/releases/download/v0.2.0/skriv-0.2.0-android-arm64.apk">Download Kompakt APK</a>
         <a class="btn" href="#download">Desktop downloads</a>
-        <a class="btn" href="https://github.com/kongeskog/skriv">Source code</a>
+        <a class="btn" href="https://github.com/atlifylabs/skriv">Source code</a>
       </div>
       <div class="meta-line">
-        <span id="releaseVersionMeta">v0.1.2</span> · MIT License · <a href="https://github.com/kongeskog/skriv/releases/latest">All releases &amp; checksums</a>
+        <span id="releaseVersionMeta">v0.2.0</span> · Apache-2.0 · <a href="https://github.com/atlifylabs/skriv/releases/latest">All releases &amp; checksums</a>
       </div>
 
       <div class="demo-frame">
-        <img src="screenshots/crdt-sync.gif" alt="Live draft and message sync between Skriv Desktop and Mudita Kompakt" />
+        <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop-draft-4-dark.png" />
+              <img src="screenshots/desktop-draft-4-light.png" alt="Shared draft on Skriv Desktop" width="1170" height="790" />
+            </picture>
+        <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/draft-4-dark.png" />
+              <img src="screenshots/draft-4-light.png" alt="The same draft on Mudita Kompakt" width="480" height="752" />
+            </picture>
       </div>
+      <button class="theme-btn" id="demo-playback" type="button" hidden>Pause demo</button>
     </div>
 
     <section>
@@ -573,22 +596,22 @@
               </defs>
 
               <!-- Subtle top label -->
-              <text x="20" y="24" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" letter-spacing="0.06em">IROH 1.7 · END-TO-END ENCRYPTED QUIC (TLS 1.3)</text>
+              <text x="20" y="24" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" letter-spacing="0.06em">IROH 1.7 · END-TO-END ENCRYPTED QUIC (TLS 1.3)</text>
               <g id="vizBadge" transform="translate(690, 8)">
-                <rect width="170" height="24" rx="12" fill="#131722" stroke="#253047" stroke-width="1" />
+                <rect width="170" height="24" rx="12" fill="var(--surface-subtle)" stroke="var(--border-strong)" stroke-width="1" />
                 <circle id="vizBadgeDot" cx="14" cy="12" r="3.5" fill="#60a5fa" />
-                <text id="vizBadgeText" x="26" y="16" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">RELAYED · TLS 1.3</text>
+                <text id="vizBadgeText" x="26" y="16" fill="var(--fg)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">RELAYED · TLS 1.3</text>
               </g>
 
               <!-- Dual-region Atlify Relay mesh link -->
-              <line id="relayMeshLine" x1="365" y1="68" x2="515" y2="68" stroke="#334155" stroke-width="1.2" stroke-dasharray="4 4" />
+              <line id="relayMeshLine" x1="365" y1="68" x2="515" y2="68" stroke="var(--fg-muted)" stroke-width="1.2" stroke-dasharray="4 4" />
 
               <!-- Relay path: Kompakt -> US West Relay -> Desktop -->
               <path id="pathRelayLeft" d="M 162 184 C 195 102, 265 70, 326 68" fill="none" stroke="#3b82f6" stroke-width="2" stroke-opacity="0.7" />
               <path id="pathRelayRight" d="M 404 68 C 495 70, 645 96, 718 184" fill="none" stroke="#3b82f6" stroke-width="2" stroke-opacity="0.7" />
               <!-- Secondary EU Central relay standby curves -->
-              <path id="pathRelayEuL" d="M 168 188 C 260 112, 420 96, 518 76" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="3 4" stroke-opacity="0.55" />
-              <path id="pathRelayEuR" d="M 594 76 C 652 94, 696 132, 720 184" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="3 4" stroke-opacity="0.55" />
+              <path id="pathRelayEuL" d="M 168 188 C 260 112, 420 96, 518 76" fill="none" stroke="var(--fg-muted)" stroke-width="1" stroke-dasharray="3 4" stroke-opacity="0.55" />
+              <path id="pathRelayEuR" d="M 594 76 C 652 94, 696 132, 720 184" fill="none" stroke="var(--fg-muted)" stroke-width="1" stroke-dasharray="3 4" stroke-opacity="0.55" />
 
               <!-- Direct P2P path: Kompakt <-> Desktop -->
               <path id="pathDirect" d="M 184 212 L 696 212" fill="none" stroke="#22c55e" stroke-width="2.4" stroke-opacity="0.16" />
@@ -597,57 +620,57 @@
               <path id="pathPunchR" d="M 696 212 L 448 212" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 5" stroke-opacity="0" />
 
               <!-- NAT firewall brackets -->
-              <g id="natWalls" stroke="#334155" stroke-width="1.5" fill="none">
+              <g id="natWalls" stroke="var(--fg-muted)" stroke-width="1.5" fill="none">
                 <path d="M 244 176 L 244 248" stroke-dasharray="4 4" />
-                <text x="244" y="264" text-anchor="middle" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">NAT</text>
+                <text x="244" y="264" text-anchor="middle" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" stroke="none">NAT</text>
                 <path d="M 636 176 L 636 248" stroke-dasharray="4 4" />
-                <text x="636" y="264" text-anchor="middle" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">NAT</text>
+                <text x="636" y="264" text-anchor="middle" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" stroke="none">NAT</text>
               </g>
 
               <!-- Direct path label -->
               <g id="directLabel" opacity="0.25">
-                <rect x="372" y="198" width="136" height="26" rx="13" fill="#0b0d12" stroke="#1e293b" stroke-width="1" />
-                <text id="directLabelText" x="440" y="215" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">DIRECT P2P · 4 ms</text>
+                <rect x="372" y="198" width="136" height="26" rx="13" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1" />
+                <text id="directLabelText" x="440" y="215" text-anchor="middle" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">DIRECT P2P</text>
               </g>
 
               <!-- Atlify Relay Node 1: US West -->
               <g id="nodeUsWest" transform="translate(274, 42)">
-                <rect width="142" height="52" rx="10" fill="#111520" stroke="#3b82f6" stroke-width="1.5" />
+                <rect width="142" height="52" rx="10" fill="var(--surface)" stroke="#3b82f6" stroke-width="1.5" />
                 <circle cx="16" cy="20" r="3.5" fill="#60a5fa" />
-                <text x="26" y="23" fill="#f1f5f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">relay-us-west</text>
-                <text x="26" y="39" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Oregon · atlify.com</text>
+                <text x="26" y="23" fill="var(--fg)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">relay-us-west</text>
+                <text x="26" y="39" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Oregon</text>
               </g>
 
               <!-- Atlify Relay Node 2: EU Central -->
               <g id="nodeEuCentral" transform="translate(494, 42)">
-                <rect width="152" height="52" rx="10" fill="#111520" stroke="#334155" stroke-width="1.2" />
-                <circle cx="16" cy="20" r="3.5" fill="#64748b" />
-                <text x="26" y="23" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">relay-eu-central</text>
-                <text x="26" y="39" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Frankfurt · atlify.com</text>
+                <rect width="152" height="52" rx="10" fill="var(--surface)" stroke="var(--fg-muted)" stroke-width="1.2" />
+                <circle cx="16" cy="20" r="3.5" fill="var(--fg-muted)" />
+                <text x="26" y="23" fill="var(--fg)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">relay-eu-central</text>
+                <text x="26" y="39" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Frankfurt</text>
               </g>
 
               <!-- Left Device: Mudita Kompakt -->
               <g transform="translate(40, 166)">
-                <rect width="144" height="92" rx="12" fill="#111520" stroke="#334155" stroke-width="1.5" />
+                <rect width="144" height="92" rx="12" fill="var(--surface)" stroke="var(--fg-muted)" stroke-width="1.5" />
                 <!-- Mini Kompakt silhouette -->
-                <rect x="16" y="20" width="28" height="46" rx="5" fill="#090a0d" stroke="#64748b" stroke-width="1.3" />
-                <rect x="19" y="26" width="22" height="31" rx="1" fill="#e2e8f0" />
-                <circle cx="30" cy="61.5" r="1.4" fill="#94a3b8" />
-                <text x="54" y="36" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="600">Kompakt</text>
-                <text x="54" y="52" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Skriv SMS</text>
-                <text x="54" y="68" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Ed25519 ID</text>
+                <rect x="16" y="20" width="28" height="46" rx="5" fill="var(--bg)" stroke="var(--fg-muted)" stroke-width="1.3" />
+                <rect x="19" y="26" width="22" height="31" rx="1" fill="var(--fg)" />
+                <circle cx="30" cy="61.5" r="1.4" fill="var(--fg-muted)" />
+                <text x="54" y="36" fill="var(--fg)" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="600">Kompakt</text>
+                <text x="54" y="52" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Skriv SMS</text>
+                <text x="54" y="68" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Ed25519 ID</text>
               </g>
 
               <!-- Right Device: Skriv Desktop -->
               <g transform="translate(696, 166)">
-                <rect width="144" height="92" rx="12" fill="#111520" stroke="#334155" stroke-width="1.5" />
+                <rect width="144" height="92" rx="12" fill="var(--surface)" stroke="var(--fg-muted)" stroke-width="1.5" />
                 <!-- Mini Desktop silhouette -->
-                <rect x="14" y="22" width="34" height="25" rx="3" fill="#090a0d" stroke="#64748b" stroke-width="1.3" />
-                <line x1="23" y1="53" x2="39" y2="53" stroke="#64748b" stroke-width="1.5" stroke-linecap="round" />
-                <line x1="31" y1="47" x2="31" y2="53" stroke="#64748b" stroke-width="1.5" />
-                <text x="56" y="36" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="600">Desktop</text>
-                <text x="56" y="52" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Win/Mac/Lin</text>
-                <text x="56" y="68" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Ed25519 ID</text>
+                <rect x="14" y="22" width="34" height="25" rx="3" fill="var(--bg)" stroke="var(--fg-muted)" stroke-width="1.3" />
+                <line x1="23" y1="53" x2="39" y2="53" stroke="var(--fg-muted)" stroke-width="1.5" stroke-linecap="round" />
+                <line x1="31" y1="47" x2="31" y2="53" stroke="var(--fg-muted)" stroke-width="1.5" />
+                <text x="56" y="36" fill="var(--fg)" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="600">Desktop</text>
+                <text x="56" y="52" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Win/Mac/Lin</text>
+                <text x="56" y="68" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Ed25519 ID</text>
               </g>
 
               <!-- Animated packet layer -->
@@ -662,8 +685,8 @@
               <button class="phase-btn" data-phase="2" type="button">3. Direct P2P</button>
               <button class="phase-btn" data-phase="3" type="button">4. Local / Direct only</button>
             </div>
-            <a class="status-pill" href="https://status.atlify.com" target="_blank" rel="noopener">
-              <span class="status-dot"></span> status.atlify.com ↗
+            <a class="status-pill" href="https://www.atlify.com/status" target="_blank" rel="noopener">
+              <span class="status-dot"></span> atlify.com/status ↗
             </a>
           </div>
           <div class="phase-caption-stack" id="phaseCaptionStack" aria-live="polite">
@@ -681,11 +704,11 @@
           </div>
           <div class="detail-item">
             <h3>Self-hosted Atlify relay cluster</h3>
-            <p>Official builds connect to two dedicated Iroh relays in Oregon (<code>relay-us-west.atlify.com</code>) and Frankfurt (<code>relay-eu-central.atlify.com</code>) for discovery and fallback. Relays forward only TLS 1.3 encrypted packets, cannot read messages, and store nothing. Live uptime is published at <a href="https://status.atlify.com" style="text-decoration: underline; text-underline-offset: 3px;">status.atlify.com</a>.</p>
+            <p>Official builds connect to two dedicated Iroh relays in Oregon (<code>relay-us-west.atlify.com</code>) and Frankfurt (<code>relay-eu-central.atlify.com</code>) for discovery and fallback. Relays forward only TLS 1.3 encrypted packets, cannot read messages, and store nothing. Live uptime is published at <a href="https://www.atlify.com/status" style="text-decoration: underline; text-underline-offset: 3px;">status.atlify.com</a>.</p>
           </div>
           <div class="detail-item">
             <h3>Local-only mode &amp; open builds</h3>
-            <p>Turn on <strong>Local / Direct only</strong> in Settings to disable relays completely so sync only runs over direct connections. Self-compiled builds without an Atlify relay token fall back cleanly to Iroh's public default relays, and live cluster health is linked directly from Desktop Settings at <a href="https://status.atlify.com" style="text-decoration: underline; text-underline-offset: 3px;">status.atlify.com</a>.</p>
+            <p>Turn on <strong>Local / Direct only</strong> in Settings to disable relays completely so sync only runs over direct connections. Self-compiled builds without an Atlify relay token fall back cleanly to Iroh's public default relays, and live cluster health is linked directly from Desktop Settings at <a href="https://www.atlify.com/status" style="text-decoration: underline; text-underline-offset: 3px;">status.atlify.com</a>.</p>
           </div>
         </div>
       </div>
@@ -702,42 +725,69 @@
 
         <div id="tab-desktop" class="desktop-gallery">
           <figure>
-            <div class="frame-desktop"><img src="screenshots/desktop-dark.png" alt="Desktop Dark Mode" loading="lazy" /></div>
-            <figcaption>Dark mode</figcaption>
+            <div class="frame-desktop"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop-dark.png" />
+              <img src="screenshots/desktop-light.png" alt="Skriv Desktop conversation" width="1170" height="790" loading="lazy" />
+            </picture></div>
+            <figcaption>Conversation</figcaption>
           </figure>
           <figure>
-            <div class="frame-desktop"><img src="screenshots/desktop-light.png" alt="Desktop Light Mode" loading="lazy" /></div>
-            <figcaption>Light mode &amp; group MMS</figcaption>
+            <div class="frame-desktop"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop-draft-4-dark.png" />
+              <img src="screenshots/desktop-draft-4-light.png" alt="Shared message draft on Skriv Desktop" width="1170" height="790" loading="lazy" />
+            </picture></div>
+            <figcaption>Shared draft</figcaption>
           </figure>
           <figure>
-            <div class="frame-desktop"><img src="screenshots/desktop-search.png" alt="Desktop Search" loading="lazy" /></div>
+            <div class="frame-desktop"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop-search-dark.png" />
+              <img src="screenshots/desktop-search-light.png" alt="Desktop Search" width="1170" height="790" loading="lazy" />
+            </picture></div>
             <figcaption>Search (<span class="kbd">Ctrl+K</span>)</figcaption>
           </figure>
           <figure>
-            <div class="frame-desktop"><img src="screenshots/desktop-settings.png" alt="Desktop Settings" loading="lazy" /></div>
+            <div class="frame-desktop"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/desktop-settings-dark.png" />
+              <img src="screenshots/desktop-settings-light.png" alt="Desktop Settings" width="1170" height="790" loading="lazy" />
+            </picture></div>
             <figcaption>Settings</figcaption>
           </figure>
         </div>
 
         <div id="tab-kompakt" class="phone-gallery hidden">
           <figure>
-            <div class="frame-phone"><img src="screenshots/kompakt-inbox.png" alt="Kompakt Inbox" loading="lazy" /></div>
+            <div class="frame-phone"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/kompakt-inbox-dark.png" />
+              <img src="screenshots/kompakt-inbox-light.png" alt="Kompakt Inbox" width="480" height="752" loading="lazy" />
+            </picture></div>
             <figcaption>Inbox</figcaption>
           </figure>
           <figure>
-            <div class="frame-phone"><img src="screenshots/kompakt-chat.png" alt="Kompakt Conversation" loading="lazy" /></div>
+            <div class="frame-phone"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/kompakt-chat-dark.png" />
+              <img src="screenshots/kompakt-chat-light.png" alt="Kompakt Conversation" width="480" height="752" loading="lazy" />
+            </picture></div>
             <figcaption>Conversation</figcaption>
           </figure>
           <figure>
-            <div class="frame-phone"><img src="screenshots/kompakt-group.png" alt="Kompakt Group MMS" loading="lazy" /></div>
+            <div class="frame-phone"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/kompakt-group-dark.png" />
+              <img src="screenshots/kompakt-group-light.png" alt="Kompakt Group MMS" width="480" height="752" loading="lazy" />
+            </picture></div>
             <figcaption>Group MMS</figcaption>
           </figure>
           <figure>
-            <div class="frame-phone"><img src="screenshots/kompakt-sync.png" alt="Kompakt Desktop Sync" loading="lazy" /></div>
+            <div class="frame-phone"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/kompakt-sync-dark.png" />
+              <img src="screenshots/kompakt-sync-light.png" alt="Kompakt Desktop Sync" width="480" height="752" loading="lazy" />
+            </picture></div>
             <figcaption>Desktop sync</figcaption>
           </figure>
           <figure>
-            <div class="frame-phone"><img src="screenshots/kompakt-settings.png" alt="Kompakt Settings" loading="lazy" /></div>
+            <div class="frame-phone"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/kompakt-settings-dark.png" />
+              <img src="screenshots/kompakt-settings-light.png" alt="Kompakt Settings" width="480" height="752" loading="lazy" />
+            </picture></div>
             <figcaption>Settings</figcaption>
           </figure>
         </div>
@@ -746,7 +796,7 @@
 
     <section id="download">
       <div class="container">
-        <h2 id="downloadHeading">Download · v0.1.2</h2>
+        <h2 id="downloadHeading">Download · v0.2.0</h2>
 
         <div class="dl-list">
           <div class="dl-row">
@@ -754,33 +804,33 @@
               <div class="dl-name">Mudita Kompakt</div>
               <div class="dl-meta">Android 12+ · arm64-v8a</div>
             </div>
-            <a id="dl-android" class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.0/skriv-0.1.0-android-arm64.apk">skriv-0.1.0-android-arm64.apk</a>
+            <a id="dl-android" class="dl-link" href="https://github.com/atlifylabs/skriv/releases/download/v0.2.0/skriv-0.2.0-android-arm64.apk">skriv-0.2.0-android-arm64.apk</a>
           </div>
           <div class="dl-row">
             <div>
               <div class="dl-name">Windows</div>
               <div class="dl-meta">Windows 10/11 · x86_64</div>
             </div>
-            <a id="dl-windows" class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.2/skriv-0.1.2-windows-x86_64.exe">skriv-0.1.2-windows-x86_64.exe</a>
+            <a id="dl-windows" class="dl-link" href="https://github.com/atlifylabs/skriv/releases/download/v0.2.0/skriv-0.2.0-windows-x86_64.exe">skriv-0.2.0-windows-x86_64.exe</a>
           </div>
           <div class="dl-row">
             <div>
               <div class="dl-name">macOS</div>
               <div class="dl-meta">Apple Silicon · arm64 DMG</div>
             </div>
-            <a id="dl-macos" class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.2/skriv-0.1.2-macos-arm64.dmg">skriv-0.1.2-macos-arm64.dmg</a>
+            <a id="dl-macos" class="dl-link" href="https://github.com/atlifylabs/skriv/releases/download/v0.2.0/skriv-0.2.0-macos-arm64.dmg">skriv-0.2.0-macos-arm64.dmg</a>
           </div>
           <div class="dl-row">
             <div>
               <div class="dl-name">Linux</div>
               <div class="dl-meta">x86_64 · Wayland / X11</div>
             </div>
-            <a id="dl-linux" class="dl-link" href="https://github.com/kongeskog/skriv/releases/download/v0.1.2/skriv-0.1.2-linux-x86_64.tar.gz">skriv-0.1.2-linux-x86_64.tar.gz</a>
+            <a id="dl-linux" class="dl-link" href="https://github.com/atlifylabs/skriv/releases/download/v0.2.0/skriv-0.2.0-linux-x86_64.tar.gz">skriv-0.2.0-linux-x86_64.tar.gz</a>
           </div>
         </div>
 
         <div class="checksum" id="apkChecksum">
-          APK SHA-256: eebb4616114ab436ae87a5602a6f648e2250b838763099a9aba571204e8ca3ad
+          APK SHA-256: ad11e2ab9e984ae025b10dcfaab02c01840938acf87ee1de9256d8dee47158eb
         </div>
 
         <div class="install-note">
@@ -789,7 +839,7 @@
             Skriv is currently ad-hoc signed rather than notarized with a paid Apple Developer certificate, so macOS Gatekeeper will warn on the first launch after downloading from a browser.
           </p>
           <ol>
-            <li>Open <code id="macDmgName">skriv-0.1.2-macos-arm64.dmg</code> and drag <strong>Skriv.app</strong> into <strong>Applications</strong>.</li>
+            <li>Open <code id="macDmgName">skriv-0.2.0-macos-arm64.dmg</code> and drag <strong>Skriv.app</strong> into <strong>Applications</strong>.</li>
             <li>Double-click <strong>Skriv</strong> once (dismiss the warning dialog), then open <strong>System Settings → Privacy &amp; Security</strong>, scroll down, and click <strong>Open Anyway</strong>.</li>
           </ol>
           <p>If macOS still shows a "damaged" alert instead of <em>Open Anyway</em>, clear the browser quarantine flag once in Terminal:</p>
@@ -805,7 +855,7 @@
   <footer>
     <div class="container footer-inner">
       <span>Skriv</span>
-      <span><a href="https://github.com/kongeskog/skriv">github.com/kongeskog/skriv</a> · MIT License</span>
+      <span><a href="https://github.com/atlifylabs/skriv">github.com/atlifylabs/skriv</a> · Apache-2.0</span>
     </div>
   </footer>
 
@@ -816,7 +866,52 @@
       const dark = root.dataset.theme === 'dark' ||
         (!root.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
       root.dataset.theme = dark ? 'light' : 'dark';
+      for (const source of document.querySelectorAll('picture source')) {
+        source.media = dark ? 'not all' : 'all';
+      }
     });
+
+    // Match the shared draft on atlify.com. The final frame doubles as the reduced-motion still.
+    const demo = document.querySelector('.demo-frame');
+    const playback = document.getElementById('demo-playback');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const frames = [
+      ['desktop-draft-4', 'draft-4', 3000],
+      ['desktop', 'kompakt-chat', 1250],
+      ['desktop-draft-1', 'draft-1', 700],
+      ['desktop-draft-2', 'draft-2', 850],
+      ['desktop-draft-3', 'draft-3', 850],
+    ];
+    let frame = 0;
+    let playing = !reduceMotion.matches;
+    let timer;
+    function showFrame(index) {
+      frame = index;
+      demo.querySelectorAll('picture').forEach((picture, column) => {
+        const name = frames[index][column];
+        picture.querySelector('source').srcset = `screenshots/${name}-dark.png`;
+        picture.querySelector('img').src = `screenshots/${name}-light.png`;
+      });
+    }
+    function scheduleDemo() {
+      clearTimeout(timer);
+      playback.textContent = playing ? 'Pause demo' : 'Play demo';
+      if (playing && !document.hidden) {
+        timer = setTimeout(() => {
+          showFrame((frame + 1) % frames.length);
+          scheduleDemo();
+        }, frames[frame][2]);
+      }
+    }
+    playback.hidden = false;
+    playback.addEventListener('click', () => { playing = !playing; scheduleDemo(); });
+    reduceMotion.addEventListener('change', () => {
+      playing = !reduceMotion.matches;
+      if (!playing) showFrame(0);
+      scheduleDemo();
+    });
+    document.addEventListener('visibilitychange', scheduleDemo);
+    scheduleDemo();
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -828,7 +923,7 @@
       });
     });
 
-    // Keep downloads, version labels, and APK SHA-256 automatically synced with GitHub Releases
+    // Keep downloads and their checksums on the same published release.
     (() => {
       const PLATFORMS = [
         { id: 'dl-android', suffix: '-android-arm64.apk' },
@@ -836,7 +931,7 @@
         { id: 'dl-macos', suffix: '-macos-arm64.dmg' },
         { id: 'dl-linux', suffix: '-linux-x86_64.tar.gz' },
       ];
-      fetch('https://api.github.com/repos/kongeskog/skriv/releases?per_page=10', {
+      fetch('https://api.github.com/repos/atlifylabs/skriv/releases?per_page=10', {
         headers: { Accept: 'application/vnd.github+json' },
       })
         .then(r => (r.ok ? r.json() : null))
@@ -854,17 +949,10 @@
           }
 
           for (const plat of PLATFORMS) {
-            let found = null;
-            for (const rel of published) {
-              const asset = (rel.assets || []).find(
-                a => typeof a.name === 'string' && a.name.endsWith(plat.suffix)
-              );
-              if (asset && asset.browser_download_url) {
-                found = asset;
-                break;
-              }
-            }
-            if (!found) continue;
+            const found = (published[0].assets || []).find(
+              a => typeof a.name === 'string' && a.name.endsWith(plat.suffix)
+            );
+            if (!found?.browser_download_url) continue;
             const link = document.getElementById(plat.id);
             if (link) {
               link.href = found.browser_download_url;
@@ -874,7 +962,11 @@
               const dmgEl = document.getElementById('macDmgName');
               if (dmgEl) dmgEl.textContent = found.name;
             }
-            if (plat.id === 'dl-android' && typeof found.digest === 'string') {
+            if (plat.id === 'dl-android') {
+              document.getElementById('download-apk').href = found.browser_download_url;
+              document.getElementById('apkChecksum').hidden = !found.digest;
+            }
+            if (plat.id === 'dl-android' && found.digest) {
               const sha = found.digest.replace(/^sha256:/i, '').trim();
               const csEl = document.getElementById('apkChecksum');
               if (sha && csEl) csEl.textContent = `APK SHA-256: ${sha}`;
@@ -929,7 +1021,7 @@
           duration: 3400,
         },
         {
-          badge: 'DIRECT P2P · 4 ms',
+          badge: 'DIRECT P2P',
           dot: '#22c55e',
           duration: 4800,
         },
@@ -941,7 +1033,7 @@
       ];
 
       let phase = 0;
-      let autoCycle = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let autoCycle = true;
       let phaseStartedAt = performance.now();
 
       function applyPhaseStyles(p) {
@@ -965,7 +1057,7 @@
 
         nodeUs.setAttribute('opacity', relayDisabled ? '0.28' : (relayActive ? '1' : '0.58'));
         nodeEu.setAttribute('opacity', relayDisabled ? '0.28' : '0.68');
-        nodeUs.querySelector('rect').setAttribute('stroke', relayActive ? '#3b82f6' : '#334155');
+        nodeUs.querySelector('rect').setAttribute('stroke', relayActive ? '#3b82f6' : 'var(--fg-muted)');
         nodeUs.querySelector('circle').setAttribute('fill', relayActive ? '#60a5fa' : '#475569');
 
         pathPunchL.setAttribute('stroke-opacity', punching ? '0.9' : '0');
@@ -973,9 +1065,9 @@
 
         pathDirect.setAttribute('stroke-opacity', directActive ? '0.92' : '0.12');
         directLabel.setAttribute('opacity', directActive ? '1' : '0.28');
-        directLabelText.textContent = p === 3 ? 'LOCAL LAN · DIRECT' : 'DIRECT P2P · 4 ms';
-        directLabelText.setAttribute('fill', directActive ? '#86efac' : '#64748b');
-        directLabel.querySelector('rect').setAttribute('stroke', directActive ? '#166534' : '#1e293b');
+        directLabelText.textContent = p === 3 ? 'LOCAL LAN · DIRECT' : 'DIRECT P2P';
+        directLabelText.setAttribute('fill', directActive ? 'var(--fg)' : 'var(--fg-muted)');
+        directLabel.querySelector('rect').setAttribute('stroke', directActive ? '#16a34a' : 'var(--border-strong)');
       }
 
       phaseBtns.forEach(btn => {
@@ -1066,9 +1158,20 @@
           placeOnDirect(packets[3], ((sec * 0.65) + 0.75) % 1, true);
         }
 
-        requestAnimationFrame(tick);
+        animation = requestAnimationFrame(tick);
       }
-      requestAnimationFrame(tick);
+      let animation;
+      function updateAnimation() {
+        cancelAnimationFrame(animation);
+        packets.forEach(packet => packet.setAttribute('opacity', '0'));
+        phaseStartedAt = performance.now();
+        if (!reduceMotion.matches && !document.hidden) {
+          animation = requestAnimationFrame(tick);
+        }
+      }
+      reduceMotion.addEventListener('change', updateAnimation);
+      document.addEventListener('visibilitychange', updateAnimation);
+      updateAnimation();
     })();
   </script>
 </body>

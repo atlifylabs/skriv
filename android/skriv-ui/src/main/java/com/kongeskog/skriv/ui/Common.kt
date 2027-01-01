@@ -70,7 +70,7 @@ import com.mudita.mmd.components.text_field.TextFieldDefaultsMMD
 import com.mudita.mmd.components.text_field.TextFieldMMD
 
 /*
- * Exact Still / Mudita Messages E Ink design language with high-contrast Light & Dark modes:
+ * High-contrast light and dark E-Ink layouts shared with Hvisk and Mudita Messages.
  * pure #FFFFFF/#000000 canvas/ink (inverted in Dark mode), 64dp header + MMD divider,
  * 1.8dp open line icons, 72dp list rows over dotted dividers, zero ripple/animations/elevation.
  */
@@ -304,7 +304,7 @@ object SkrivIcons {
         close()
         circle(12f, 12f, 3f)
     }
-    // Matches Mudita Messages' & Still's composer photo icon: rounded square, sun, rolling hills.
+    // The composer photo icon matches Mudita Messages and Hvisk.
     val Attach = lineIcon("Photo") {
         moveTo(4.75f, 2.75f)
         lineTo(19.25f, 2.75f)
@@ -456,7 +456,7 @@ object SkrivIcons {
     }
 }
 
-/** Full-screen column under the Still / Mudita Messages app bar. */
+/** Full-screen column below the app bar. */
 @Composable
 fun SkrivScreen(
     title: String,
@@ -498,7 +498,7 @@ fun SkrivScreen(
     }
 }
 
-/** Exact Still SearchBarScreen: 64dp top bar hosting an auto-focused borderless search field. */
+/** A 64dp top bar gives focus to the borderless search field when it opens. */
 @Composable
 fun SearchBarScreen(
     query: String,
@@ -553,7 +553,7 @@ fun SearchBarScreen(
     }
 }
 
-/** 48dp icon button for the app bar (30dp open line icon, matching Still). */
+/** 48dp icon button for the app bar (30dp open line icon, matching Hvisk). */
 @Composable
 fun BarAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     val palette = LocalSkrivPalette.current
@@ -579,7 +579,7 @@ fun BarPrimary(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/** 40dp outlined square button like Mudita Messages' & Still's Send button, in a 48dp tap target. */
+/** A 40dp outlined Send button with a 48dp tap target. */
 @Composable
 fun SquareButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     val palette = LocalSkrivPalette.current
@@ -593,7 +593,7 @@ fun SquareButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     }
 }
 
-/** Dotted rule between list rows in Messages/Still, inset 16dp from both edges. */
+/** Dotted rule between list rows in Messages and Hvisk, inset 16dp from both edges. */
 @Composable
 fun DottedDivider() {
     val palette = LocalSkrivPalette.current
@@ -608,7 +608,7 @@ fun DottedDivider() {
     }
 }
 
-/** Fixed-height 72dp list row matching Still, with optional leading icon. */
+/** Fixed-height 72dp list row matching Hvisk, with optional leading icon. */
 @Composable
 fun ListRow(
     title: String,

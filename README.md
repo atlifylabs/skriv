@@ -57,7 +57,7 @@ Skriv reads `skriv-pair:` tickets and negotiates `/kongeskog/skriv/pair/1` or `/
 - **MuditaOS DuraSpeed:** For reliable background SMS delivery on Mudita Kompakt, allow Skriv under **Settings > Background delivery > Open DuraSpeed**.
 - **macOS unsigned builds:** Release DMGs are ad-hoc signed. If Gatekeeper flags first launch, allow it in **System Settings > Privacy & Security** or run `xattr -cr /Applications/Skriv.app`.
 - **Local SDK linking:** Run `../standards/scripts/link-local.sh on` to develop against a sibling `../sdk` checkout (`off` before committing).
-- **Screenshots:** Stored under `docs/screenshots/` for [atlify.com/skriv](https://atlify.com/skriv).
+- **Screenshots:** The standalone preview uses light and dark pairs in `docs/screenshots/`. Keep both themes and every draft frame in sync with [the website captures](https://github.com/atlifylabs/web/tree/main/public/media/skriv).
 
 ## License
 
