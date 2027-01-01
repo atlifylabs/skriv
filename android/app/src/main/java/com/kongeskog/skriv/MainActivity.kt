@@ -801,7 +801,7 @@ class MainActivity : ComponentActivity() {
                                 duraSpeedAllowed = duraSpeedAllowed,
                                 sims = repo.listSimSlots(),
                                 selectedSimId = selectedSimId,
-                                versionLabel = "0.1.0",
+                                versionLabel = BuildConfig.VERSION_NAME,
                             ),
                             onBack = { pop() },
                             onRequestDefaultSms = { requestDefaultSmsRole() },

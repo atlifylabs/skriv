@@ -210,6 +210,7 @@ class DemoActivity : ComponentActivity() {
                                 desktopConnectedCount = 1,
                                 notificationsEnabled = true,
                                 appearanceLabel = demoAppearance.label,
+                                versionLabel = BuildConfig.VERSION_NAME,
                                 duraSpeedPresent = true,
                                 duraSpeedAllowed = true,
                             ),

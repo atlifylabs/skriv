@@ -262,7 +262,8 @@ jobs:
     name: Linux Desktop (x86_64)
     needs: meta
     if: needs.meta.outputs.build_linux == 'true'
-    runs-on: ubuntu-latest
+    # Keep the Linux binary runnable with Ubuntu 24.04 (glibc 2.39).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -286,6 +287,9 @@ jobs:
         run: |
           export CFLAGS="-ffile-prefix-map=$HOME=/build -ffile-prefix-map=$GITHUB_WORKSPACE=/build"
           RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$GITHUB_WORKSPACE=/build" cargo build --release --locked --features self-update -p skriv-desktop
+          # Verify the artifact too, including any restored native dependencies.
+          ldd -r target/release/skriv-desktop > "$RUNNER_TEMP/linked.txt" 2>&1
+          if grep -E 'not found|undefined symbol:' "$RUNNER_TEMP/linked.txt"; then exit 1; fi
           mkdir -p "dist/skriv-${VER}-linux-x86_64"
           cp target/release/skriv-desktop "dist/skriv-${VER}-linux-x86_64/skriv"
           cp crates/skriv-desktop/assets/skriv.png "dist/skriv-${VER}-linux-x86_64/skriv.png"

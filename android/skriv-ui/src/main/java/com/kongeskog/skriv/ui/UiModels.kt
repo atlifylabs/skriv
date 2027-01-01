@@ -108,5 +108,5 @@ data class UiSettings(
     val duraSpeedAllowed: Boolean = false,
     val sims: List<UiSimSlot> = emptyList(),
     val selectedSimId: Int = -1,
-    val versionLabel: String = "0.1.0",
+    val versionLabel: String,
 )
