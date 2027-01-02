@@ -19,6 +19,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
     <queries>
+        <package android:name="${homePeer}" />
         <package android:name="com.mudita.camera" />
         <package android:name="com.mediatek.duraspeed" />
     </queries>
@@ -31,6 +32,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Skriv">
 
+        <!-- This private activity requests access to this app’s collection only. -->
+        <activity
+            android:name=".HomeAccess"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

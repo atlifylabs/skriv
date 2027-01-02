@@ -9,6 +9,7 @@ default = ["self-update"]
 self-update = ["atlify-updater/self-update"]
 
 [dependencies]
+atlify-heim.workspace = true
 anyhow.workspace = true
 async-channel.workspace = true
 atlify-gpui.workspace = true

@@ -1,4 +1,4 @@
-package com.kongeskog.skriv.ui
+package com.atlify.skriv.ui
 
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -1090,6 +1090,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onRequestDefaultSms: () -> Unit,
     onOpenDesktopSync: () -> Unit,
+    onHome: () -> Unit = {},
+    homeStatus: String = "Off",
     onOpenDuraSpeed: () -> Unit = {},
     onToggleNotifications: (Boolean) -> Unit,
     onCycleAppearance: () -> Unit = {},
@@ -1118,6 +1120,7 @@ fun SettingsScreen(
                 },
                 onClick = onOpenDesktopSync,
             )
+            NavRow("Heim", detail = homeStatus, onClick = onHome)
             SwitchRow("Notifications", settings.notificationsEnabled, onToggleNotifications)
             ListRow(
                 title = "Appearance",

@@ -1,4 +1,4 @@
-package com.kongeskog.skriv
+package com.atlify.skriv
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

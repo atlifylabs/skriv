@@ -205,6 +205,33 @@ async fn bind_desktop_endpoint(
 }
 
 impl SkrivDesktopEngine {
+    fn paired_phone_id(&self) -> Option<String> {
+        self.store()
+            .get_meta(META_PAIRED_ADDR)
+            .ok()
+            .flatten()
+            .and_then(|s| serde_json::from_str::<EndpointAddr>(&s).ok())
+            .map(|addr| addr.id.to_string())
+    }
+    pub async fn sync_heim(&self) -> Result<atlify_heim::Report> {
+        let phone = self.paired_phone_id().context("Pair a phone first")?;
+        crate::heim::sync(
+            self.store(),
+            &phone,
+            || self.paired_phone_id().as_ref() == Some(&phone),
+            |thread_id, _| {
+                let (text, attachments) = self.store().get_draft_state(thread_id)?;
+                let _ = self.inner.events.try_send(DesktopEvent::DraftUpdated {
+                    thread_id,
+                    text,
+                    attachments,
+                });
+                Ok(())
+            },
+        )
+        .await
+    }
+
     pub async fn start(
         store: SkrivStore,
         events: Sender<DesktopEvent>,

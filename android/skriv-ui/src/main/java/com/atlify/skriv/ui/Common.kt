@@ -1,4 +1,4 @@
-package com.kongeskog.skriv.ui
+package com.atlify.skriv.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke

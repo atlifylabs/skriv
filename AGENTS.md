@@ -8,6 +8,6 @@ Inherits global rules from [`../standards/AGENTS.md`](../standards/AGENTS.md) an
 - Android tests: `cd android && gradle :skriv-ui:testReleaseUnitTest :app:testDebugUnitTest :app:assembleDebug`.
 
 ## Repo Invariants
-- Android package ID is `com.atlify.skriv` (installs side-by-side with legacy `com.kongeskog.skriv`).
+- Android package ID is `com.atlify.skriv`.
 - Use `DemoActivity` (`--es screen list|chat|group|settings|sync --ez dark true|false`) for device verification and screenshots; never capture real SMS threads.
 - Keep `BarPrimary` outlined (`2dp` border, `palette.canvas` fill), Settings as an open-line gear icon, and `QrCodeView` black-on-white inside a white quiet zone.

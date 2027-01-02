@@ -8,12 +8,13 @@ plugins {
 }
 
 android {
-    namespace = "com.kongeskog.skriv"
+    namespace = "com.atlify.skriv"
     compileSdk = 35
     buildToolsVersion = "34.0.0"
     ndkVersion = "27.1.12297006"
 
     defaultConfig {
+        manifestPlaceholders["homePeer"] = "com.atlify.heim"
         applicationId = "com.atlify.skriv"
         minSdk = 31
         targetSdk = 31
@@ -45,6 +46,7 @@ android {
 
     buildTypes {
         debug {
+            manifestPlaceholders["homePeer"] = "com.atlify.heim.debug"
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             manifestPlaceholders["appLabel"] = "Skriv Debug"
@@ -84,6 +86,7 @@ android {
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
 
 dependencies {
+    implementation("com.atlify:heim:0.1.0")
     implementation(project(":skriv-ui"))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")

@@ -1,6 +1,7 @@
 // Resources compiled into skriv.exe.
-// GPUI loads icon number 1 as the window and taskbar icon.
+// GPUI starts with resource 1. The root view selects resource 2 in dark mode.
 1 ICON "skriv.ico"
+2 ICON "skriv-dark.ico"
 
 1 VERSIONINFO
 FILEVERSION 0,2,1,0

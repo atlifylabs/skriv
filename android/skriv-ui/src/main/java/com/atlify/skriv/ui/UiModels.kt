@@ -1,4 +1,4 @@
-package com.kongeskog.skriv.ui
+package com.atlify.skriv.ui
 
 data class UiAttachment(
     val partId: String,

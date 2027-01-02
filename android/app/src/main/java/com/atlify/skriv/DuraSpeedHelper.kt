@@ -1,4 +1,4 @@
-package com.kongeskog.skriv
+package com.atlify.skriv
 
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo

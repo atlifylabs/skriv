@@ -1,4 +1,4 @@
-package com.kongeskog.skriv
+package com.atlify.skriv
 
 import android.Manifest
 import android.app.role.RoleManager
@@ -38,35 +38,35 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsControllerCompat
-import com.kongeskog.skriv.ffi.FfiInlineAttachment
-import com.kongeskog.skriv.ffi.FfiReactionInput
-import com.kongeskog.skriv.ffi.FfiThreadFlags
-import com.kongeskog.skriv.ffi.foldSmsReactions
-import com.kongeskog.skriv.ffi.formatSmsReaction
-import com.kongeskog.skriv.ui.ChatActionsScreen
-import com.kongeskog.skriv.ui.ChatScreen
-import com.kongeskog.skriv.ui.ConversationListScreen
-import com.kongeskog.skriv.ui.DesktopSyncScreen
-import com.kongeskog.skriv.ui.MessageActionsScreen
-import com.kongeskog.skriv.ui.NewMessageScreen
-import com.kongeskog.skriv.ui.DuraSpeedScreen
-import com.kongeskog.skriv.ui.PhotoPickerScreen
-import com.kongeskog.skriv.ui.PhotoViewerScreen
-import com.kongeskog.skriv.ui.ScanDesktopQrScreen
-import com.kongeskog.skriv.ui.SearchScreen
-import com.kongeskog.skriv.ui.SettingsScreen
-import com.kongeskog.skriv.ui.SkrivAppearance
-import com.kongeskog.skriv.ui.SkrivTheme
-import com.kongeskog.skriv.ui.ThreadDetailsScreen
-import com.kongeskog.skriv.ui.UiAttachment
-import com.kongeskog.skriv.ui.UiContact
-import com.kongeskog.skriv.ui.UiDraftAttachment
-import com.kongeskog.skriv.ui.UiGalleryPhoto
-import com.kongeskog.skriv.ui.UiMessage
-import com.kongeskog.skriv.ui.UiMessageStatus
-import com.kongeskog.skriv.ui.UiReaction
-import com.kongeskog.skriv.ui.UiSettings
-import com.kongeskog.skriv.ui.UiThread
+import com.atlify.skriv.ffi.FfiInlineAttachment
+import com.atlify.skriv.ffi.FfiReactionInput
+import com.atlify.skriv.ffi.FfiThreadFlags
+import com.atlify.skriv.ffi.foldSmsReactions
+import com.atlify.skriv.ffi.formatSmsReaction
+import com.atlify.skriv.ui.ChatActionsScreen
+import com.atlify.skriv.ui.ChatScreen
+import com.atlify.skriv.ui.ConversationListScreen
+import com.atlify.skriv.ui.DesktopSyncScreen
+import com.atlify.skriv.ui.MessageActionsScreen
+import com.atlify.skriv.ui.NewMessageScreen
+import com.atlify.skriv.ui.DuraSpeedScreen
+import com.atlify.skriv.ui.PhotoPickerScreen
+import com.atlify.skriv.ui.PhotoViewerScreen
+import com.atlify.skriv.ui.ScanDesktopQrScreen
+import com.atlify.skriv.ui.SearchScreen
+import com.atlify.skriv.ui.SettingsScreen
+import com.atlify.skriv.ui.SkrivAppearance
+import com.atlify.skriv.ui.SkrivTheme
+import com.atlify.skriv.ui.ThreadDetailsScreen
+import com.atlify.skriv.ui.UiAttachment
+import com.atlify.skriv.ui.UiContact
+import com.atlify.skriv.ui.UiDraftAttachment
+import com.atlify.skriv.ui.UiGalleryPhoto
+import com.atlify.skriv.ui.UiMessage
+import com.atlify.skriv.ui.UiMessageStatus
+import com.atlify.skriv.ui.UiReaction
+import com.atlify.skriv.ui.UiSettings
+import com.atlify.skriv.ui.UiThread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,6 +82,7 @@ private sealed interface Route {
     data object Search : Route
     data object Settings : Route
     data class DuraSpeed(val stoppedAtLabel: String? = null) : Route
+    data object Heim : Route
     data object DesktopSync : Route
     data object ScanQr : Route
     data class Photo(val attachment: UiAttachment) : Route
@@ -806,6 +807,8 @@ class MainActivity : ComponentActivity() {
                             onBack = { pop() },
                             onRequestDefaultSms = { requestDefaultSmsRole() },
                             onOpenDesktopSync = { push(Route.DesktopSync) },
+                            onHome = { push(Route.Heim) },
+                            homeStatus = if (syncState.running) SkrivSyncService.homeState.collectAsState().value.status else "Off",
                             onOpenDuraSpeed = {
                                 returnedFromDuraSpeed = false
                                 push(Route.DuraSpeed())
@@ -844,6 +847,7 @@ class MainActivity : ComponentActivity() {
                                 pop()
                             },
                         )
+                        is Route.Heim -> HeimScreen(syncState.running) { pop() }
                         is Route.DesktopSync -> DesktopSyncScreen(
                             state = syncState.copy(
                                 enabled = prefs.getBoolean(SkrivApp.KEY_SYNC_ENABLED, false),

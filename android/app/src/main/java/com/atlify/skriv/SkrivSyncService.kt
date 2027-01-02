@@ -1,4 +1,4 @@
-package com.kongeskog.skriv
+package com.atlify.skriv
 
 import android.app.Notification
 import android.app.PendingIntent
@@ -17,24 +17,25 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import com.kongeskog.skriv.ffi.FfiAttachmentData
-import com.kongeskog.skriv.ffi.FfiDraftAttachment
-import com.kongeskog.skriv.ffi.FfiInlineAttachment
-import com.kongeskog.skriv.ffi.FfiPairingSession
-import com.kongeskog.skriv.ffi.FfiPhoneCallback
-import com.kongeskog.skriv.ffi.FfiPhoneStatus
-import com.kongeskog.skriv.ffi.FfiSendResult
-import com.kongeskog.skriv.ffi.FfiThreadFlags
-import com.kongeskog.skriv.ffi.SkrivNode
-import com.kongeskog.skriv.ui.UiDraftAttachment
-import com.kongeskog.skriv.ui.UiPairedPeer
-import com.kongeskog.skriv.ui.UiSyncState
+import com.atlify.skriv.ffi.FfiAttachmentData
+import com.atlify.skriv.ffi.FfiDraftAttachment
+import com.atlify.skriv.ffi.FfiInlineAttachment
+import com.atlify.skriv.ffi.FfiPairingSession
+import com.atlify.skriv.ffi.FfiPhoneCallback
+import com.atlify.skriv.ffi.FfiPhoneStatus
+import com.atlify.skriv.ffi.FfiSendResult
+import com.atlify.skriv.ffi.FfiThreadFlags
+import com.atlify.skriv.ffi.SkrivNode
+import com.atlify.skriv.ui.UiDraftAttachment
+import com.atlify.skriv.ui.UiPairedPeer
+import com.atlify.skriv.ui.UiSyncState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
@@ -45,6 +46,8 @@ import java.io.File
 class SkrivSyncService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val draftWrites = DraftWrites(draftsFlow)
+    private var afterEdit: kotlinx.coroutines.Job? = null
     private var node: SkrivNode? = null
     private var observer: ContentObserver? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -241,6 +244,24 @@ class SkrivSyncService : Service() {
                 created.startSyncWithMode(directOnly)
                 pushSnapshotNow()
                 loadAllDraftsInternal(created)
+                scope.launch {
+                    draftWrites.process { id, text ->
+                        runCatching {
+                            val result = if (text == null) {
+                                created.clearDraft(id)
+                                null
+                            } else created.updateDraft(id, text)
+                            afterEdit?.cancel()
+                            if (created.heimEnabled()) afterEdit = scope.launch {
+                                delay(2_500)
+                                while (homeBusy.get()) delay(250)
+                                doHome("sync")
+                            }
+                            result
+                        }.getOrNull()
+                    }
+                }
+                startHeim()
                 pushBatteryStatus()
                 refreshUiSyncState(running = true)
             }.onFailure { e ->
@@ -476,10 +497,83 @@ class SkrivSyncService : Service() {
             .build()
     }
 
+    private val homeBusy = java.util.concurrent.atomic.AtomicBoolean()
+
+    private fun startHeim() {
+        scope.launch {
+            val n = node ?: return@launch
+            runCatching {
+                val id = n.heimDevice()
+                val on = n.heimEnabled()
+                homeState.value = HeimState(id, on, if (on) "Ready" else if (id.isEmpty()) "Off" else "Paused")
+            }.onFailure { homeState.value = HeimState(status = "Check device key") }
+            while (true) {
+                if (homeState.value.enabled) doHome("sync")
+                kotlinx.coroutines.delay(if (homeState.value.more) 5_000L else 60_000L)
+            }
+        }
+    }
+
+    private fun doHome(action: String, uri: android.net.Uri? = null) {
+        val n = node ?: return
+        if (!homeBusy.compareAndSet(false, true)) return
+        try {
+            val before = homeState.value
+            if (action == "sync" && !n.heimEnabled()) return
+            homeState.value = before.copy(busy = true, status = if (action == "sync") "Checking Heim…" else "Updating…")
+            if (action == "load") {
+                val on = n.heimEnabled()
+                val id = n.heimDevice()
+                homeState.value = HeimState(id, on, if (on) "Ready" else if (id.isEmpty()) "Off" else "Paused")
+                return
+            } else if (uri != null) {
+                val file = contentResolver.openInputStream(uri)?.use { stream ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(1024)
+                    while (true) {
+                        val count = stream.read(buf)
+                        if (count < 0) break
+                        require(count > 0 && out.size() + count <= 16_384)
+                        out.write(buf, 0, count)
+                    }
+                    out.toByteArray()
+                 }
+                    ?: error("Missing invitation")
+                val device = try { n.importHeim(file) } finally { file.fill(0) }
+                homeState.value = HeimState(device, false, "Paused")
+            } else if (action == "pause") {
+                n.enableHeim(false)
+                homeState.value = before.copy(enabled = false, status = "Paused")
+            } else {
+                if (action == "enable") n.enableHeim(true)
+                val report = run {
+                    org.json.JSONObject(n.syncHeim())
+                }
+                val sent = report.getInt("sent")
+                val received = report.getInt("received")
+                val more = report.getBoolean("more")
+                homeState.value = before.copy(enabled = true, status =
+                    if (more) "Catching up…" else "Stored $sent · Read $received", more = more)
+            }
+        } catch (_: Exception) {
+            val enabled = runCatching { n.heimEnabled() }.getOrDefault(false)
+            val message = if (uri != null) "Check setup file or expiry" else "Check Heim and access"
+            homeState.value = homeState.value.copy(enabled = enabled, status = message, more = false, busy = false)
+        } finally {
+            homeBusy.set(false)
+        }
+    }
+
     companion object {
+        internal val homeState = kotlinx.coroutines.flow.MutableStateFlow(HeimState())
+        internal fun home(action: String, uri: android.net.Uri? = null) {
+            val svc = activeService ?: return
+            svc.scope.launch { svc.doHome(action, uri) }
+        }
+
         private const val TAG = "SkrivSyncService"
         private const val NOTIF_ID = 4101
-        const val ACTION_BEGIN_PAIRING = "com.kongeskog.skriv.ACTION_BEGIN_PAIRING"
+        const val ACTION_BEGIN_PAIRING = "com.atlify.skriv.ACTION_BEGIN_PAIRING"
 
         @Volatile
         var activeService: SkrivSyncService? = null
@@ -498,16 +592,9 @@ class SkrivSyncService : Service() {
         val draftAttachmentsFlow = MutableStateFlow<Map<Long, List<UiDraftAttachment>>>(emptyMap())
 
         fun updateLocalDraft(threadId: Long, text: String) {
-            draftsFlow.value = draftsFlow.value + (threadId to text)
-            val svc = activeService ?: return
-            svc.scope.launch {
-                runCatching {
-                    val merged = svc.node?.updateDraft(threadId, text)
-                    if (merged != null && merged != draftsFlow.value[threadId]) {
-                        draftsFlow.value = draftsFlow.value + (threadId to merged)
-                    }
-                }
-            }
+            val svc = activeService
+            if (svc == null) draftsFlow.update { it + (threadId to text) }
+            else svc.draftWrites.enqueue(threadId, text)
         }
 
         fun addDraftAttachment(threadId: Long, mimeType: String, filename: String, data: ByteArray) {
@@ -558,12 +645,10 @@ class SkrivSyncService : Service() {
 
         fun clearLocalDraft(threadId: Long) {
             draftAttachmentsFlow.value[threadId].orEmpty().forEach { localDraftBlobs.remove(it.id) }
-            draftsFlow.value = draftsFlow.value + (threadId to "")
             draftAttachmentsFlow.value = draftAttachmentsFlow.value + (threadId to emptyList())
-            val svc = activeService ?: return
-            svc.scope.launch {
-                runCatching { svc.node?.clearDraft(threadId) }
-            }
+            val svc = activeService
+            if (svc == null) draftsFlow.update { it + (threadId to "") }
+            else svc.draftWrites.enqueue(threadId, null)
         }
 
         fun loadAllDrafts(threadIds: List<Long>) {
@@ -599,7 +684,7 @@ class SkrivSyncService : Service() {
                 }
             }
             if (textUpdates.isNotEmpty()) {
-                draftsFlow.value = draftsFlow.value + textUpdates
+                draftsFlow.update { current -> textUpdates + current }
             }
             if (attUpdates.isNotEmpty()) {
                 draftAttachmentsFlow.value = draftAttachmentsFlow.value + attUpdates
@@ -612,7 +697,7 @@ class SkrivSyncService : Service() {
                 runCatching {
                     val state = svc.node?.getDraftState(threadId) ?: return@runCatching
                     if (state.text.isNotEmpty() && draftsFlow.value[threadId].isNullOrEmpty()) {
-                        draftsFlow.value = draftsFlow.value + (threadId to state.text)
+                        draftsFlow.update { current -> mapOf(threadId to state.text) + current }
                     }
                     val uiAtts = state.attachments.map {
                         UiDraftAttachment(it.id, it.mimeType, it.filename, it.sizeBytes)

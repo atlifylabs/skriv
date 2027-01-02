@@ -112,6 +112,31 @@ pub struct SkrivSyncServer {
 }
 
 impl SkrivSyncServer {
+    pub async fn sync_heim(&self) -> Result<atlify_heim::Report> {
+        let shared = &self.shared;
+        let phone = self.endpoint_id().to_string();
+        crate::heim::sync(
+            &shared.store,
+            &phone,
+            || {
+                shared
+                    .store
+                    .list_paired_peers()
+                    .is_ok_and(|v| !v.is_empty())
+            },
+            |thread_id, update| {
+                let item = shared
+                    .store
+                    .append_change(&SyncEvent::DraftCrdtUpdate { thread_id, update }, now_ms())?;
+                let _ = shared.events_tx.send(item);
+                let (text, attachments) = shared.store.get_draft_state(thread_id)?;
+                shared.bridge.on_draft_changed(thread_id, text, attachments);
+                Ok(())
+            },
+        )
+        .await
+    }
+
     pub async fn start(
         store: SkrivStore,
         bridge: Arc<dyn PhoneBridge>,

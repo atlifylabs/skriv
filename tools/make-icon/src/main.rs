@@ -59,7 +59,8 @@ fn dib(icon: &RgbaImage) -> Vec<u8> {
 }
 
 fn main() -> Result<()> {
-    let mut args = std::env::args_os().skip(1).map(PathBuf::from);
+    let mut args = std::env::args_os().skip(1).map(PathBuf::from).peekable();
+    let dark = args.next_if(|a| a.as_os_str() == "--dark").is_some();
     let source = args
         .next()
         .unwrap_or_else(|| "crates/skriv-desktop/assets/skriv.svg".into());
@@ -72,9 +73,14 @@ fn main() -> Result<()> {
     let docs = args.next().unwrap_or_else(|| "docs/icon.png".into());
 
     // Fill the outer tile so a launcher stays legible on any wallpaper.
+    let (ink, tile) = if dark {
+        ("#ededed", "#0a0a0a")
+    } else {
+        ("#111111", "white")
+    };
     let svg = std::fs::read_to_string(source)?
-        .replace("currentColor", "#111111")
-        .replacen("<rect ", "<rect fill=\"white\" ", 1);
+        .replace("currentColor", ink)
+        .replacen("<rect ", &format!("<rect fill=\"{tile}\" "), 1);
     let tree = usvg::Tree::from_str(&svg, &usvg::Options::default())?;
     let icon = render(&tree, 1024)?;
     icon.save(png)?;

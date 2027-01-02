@@ -152,6 +152,7 @@ struct QuickJumpItem {
 }
 
 pub struct SkrivDesktopApp {
+    home_panel: Entity<atlify_gpui::home::HomePanel>,
     rt: Arc<tokio::runtime::Runtime>,
     engine: SkrivDesktopEngine,
     connection: ConnectionState,
@@ -473,7 +474,14 @@ impl SkrivDesktopApp {
         subs.push(cx.observe(&updater_entity, |_, _, cx| cx.notify()));
         let initial_window_active = window.is_window_active();
 
+        let home = atlify_heim::Home::new(engine.store().data_dir(), atlify_heim::App::Skriv);
+        let sync = engine.clone();
+        let runtime = rt.clone();
+        let home_panel=cx.new(|cx|atlify_gpui::home::HomePanel::new(home,
+            "Sync text drafts and their edit history for this phone. Conversations with attachment history stay on direct sync. Heim cannot send SMS.",
+            move || runtime.block_on(sync.sync_heim()),cx));
         let mut app = Self {
+            home_panel,
             rt,
             engine,
             connection: initial_conn,
@@ -9174,6 +9182,7 @@ impl SkrivDesktopApp {
                                                                 .h(px(1.))
                                                                 .bg(p.border_hairline),
                                                         )
+                                                        .child(div().w_full().p_3().child(self.home_panel.clone()))
                                                         // Atlify relay status page link
                                                         .child(
                                                             div()
@@ -9579,6 +9588,8 @@ impl SkrivDesktopApp {
 
 impl Render for SkrivDesktopApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(windows)]
+        atlify_gpui::apply_window_icon(window, self.dark_mode);
         if let Some(remote_draft) = self.pending_composer_draft.take() {
             self.suppress_draft_sync = true;
             self.composer_input.update(cx, |st, cx| {

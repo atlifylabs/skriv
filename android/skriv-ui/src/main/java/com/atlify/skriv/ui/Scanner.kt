@@ -25,7 +25,7 @@
  *    with no dimming around it, and the "starting" spinner is a line of text;
  *  - no viewfinder, exact-match, torch or pinch-zoom controls; a read gives one haptic tick.
  */
-package com.kongeskog.skriv.ui
+package com.atlify.skriv.ui
 
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter

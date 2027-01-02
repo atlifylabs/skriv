@@ -17,7 +17,8 @@ mod imp {
 
     const APP_USER_MODEL_ID: &str = "com.atlify.skriv";
     const TOAST_GROUP: &str = "messages";
-    const ICON_PNG_BYTES: &[u8] = include_bytes!("../assets/skriv.png");
+    const LIGHT_ICON: &[u8] = include_bytes!("../assets/skriv.png");
+    const DARK_ICON: &[u8] = include_bytes!("../assets/skriv-dark.png");
 
     // Keep the most recent ToastNotification COM object per thread alive so the
     // in-process `Activated` callback continues firing even from Windows Notification Center.
@@ -29,9 +30,20 @@ mod imp {
 
     pub fn init(data_dir: &Path) {
         let _ = std::fs::create_dir_all(data_dir);
-        let icon_path = data_dir.join("skriv-notif-icon.png");
+        // Toast notifications appear on the Windows shell, even when the
+        // app uses a different palette. A distinct URI avoids the shell cache.
+        let dark = windows_registry::CURRENT_USER
+            .open(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+            .and_then(|key| key.get_u32("SystemUsesLightTheme"))
+            .is_ok_and(|light| light == 0);
+        let (file, bytes) = if dark {
+            ("skriv-notif-icon-dark.png", DARK_ICON)
+        } else {
+            ("skriv-notif-icon.png", LIGHT_ICON)
+        };
+        let icon_path = data_dir.join(file);
         if !icon_path.exists() {
-            let _ = std::fs::write(&icon_path, ICON_PNG_BYTES);
+            let _ = std::fs::write(&icon_path, bytes);
         }
 
         // Register HKCU AUMID so unpackaged skriv.exe can show branded Windows 10/11 toasts

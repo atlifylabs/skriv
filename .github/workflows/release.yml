@@ -87,6 +87,14 @@ jobs:
           ref: refs/tags/${{ needs.meta.outputs.tag }}
           persist-credentials: false
 
+      - name: Check out shared Android components
+        uses: actions/checkout@v4
+        with:
+          repository: atlifylabs/android
+          ref: a5e312238c61b8dd4cff32a676d7710d14d631a8
+          path: .atlify-android
+          persist-credentials: false
+
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:

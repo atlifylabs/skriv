@@ -1,4 +1,4 @@
-package com.kongeskog.skriv
+package com.atlify.skriv
 
 import android.app.Activity
 import android.app.Service
@@ -118,7 +118,7 @@ class MmsDownloadReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_MMS_DOWNLOADED = "com.kongeskog.skriv.MMS_DOWNLOADED"
+        const val ACTION_MMS_DOWNLOADED = "com.atlify.skriv.MMS_DOWNLOADED"
     }
 }
 
@@ -187,9 +187,9 @@ class SmsStatusReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_SENT = "com.kongeskog.skriv.SMS_SENT"
-        const val ACTION_DELIVERED = "com.kongeskog.skriv.SMS_DELIVERED"
-        const val ACTION_MMS_SENT = "com.kongeskog.skriv.MMS_SENT"
+        const val ACTION_SENT = "com.atlify.skriv.SMS_SENT"
+        const val ACTION_DELIVERED = "com.atlify.skriv.SMS_DELIVERED"
+        const val ACTION_MMS_SENT = "com.atlify.skriv.MMS_SENT"
     }
 }
 

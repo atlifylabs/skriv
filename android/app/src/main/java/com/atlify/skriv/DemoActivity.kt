@@ -1,4 +1,4 @@
-package com.kongeskog.skriv
+package com.atlify.skriv
 
 import android.content.Intent
 import android.os.Bundle
@@ -12,28 +12,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowInsetsControllerCompat
-import com.kongeskog.skriv.ui.ChatScreen
-import com.kongeskog.skriv.ui.ConversationListScreen
-import com.kongeskog.skriv.ui.DesktopSyncScreen
-import com.kongeskog.skriv.ui.NewMessageScreen
-import com.kongeskog.skriv.ui.SearchScreen
-import com.kongeskog.skriv.ui.SettingsScreen
-import com.kongeskog.skriv.ui.SkrivAppearance
-import com.kongeskog.skriv.ui.SkrivTheme
-import com.kongeskog.skriv.ui.ThreadDetailsScreen
-import com.kongeskog.skriv.ui.UiAttachment
-import com.kongeskog.skriv.ui.UiContact
-import com.kongeskog.skriv.ui.UiMessage
-import com.kongeskog.skriv.ui.UiMessageStatus
-import com.kongeskog.skriv.ui.UiPairedPeer
-import com.kongeskog.skriv.ui.UiReaction
-import com.kongeskog.skriv.ui.UiSearchHit
-import com.kongeskog.skriv.ui.UiSettings
-import com.kongeskog.skriv.ui.UiSyncState
-import com.kongeskog.skriv.ui.UiThread
+import com.atlify.skriv.ui.ChatScreen
+import com.atlify.skriv.ui.ConversationListScreen
+import com.atlify.skriv.ui.DesktopSyncScreen
+import com.atlify.skriv.ui.NewMessageScreen
+import com.atlify.skriv.ui.SearchScreen
+import com.atlify.skriv.ui.SettingsScreen
+import com.atlify.skriv.ui.SkrivAppearance
+import com.atlify.skriv.ui.SkrivTheme
+import com.atlify.skriv.ui.ThreadDetailsScreen
+import com.atlify.skriv.ui.UiAttachment
+import com.atlify.skriv.ui.UiContact
+import com.atlify.skriv.ui.UiMessage
+import com.atlify.skriv.ui.UiMessageStatus
+import com.atlify.skriv.ui.UiPairedPeer
+import com.atlify.skriv.ui.UiReaction
+import com.atlify.skriv.ui.UiSearchHit
+import com.atlify.skriv.ui.UiSettings
+import com.atlify.skriv.ui.UiSyncState
+import com.atlify.skriv.ui.UiThread
 
 /**
- * Interactive sample-data UI showcase (`--es screen list|chat|group|new|details|search|settings|sync`,
+ * Interactive sample-data UI showcase (`--es screen list|chat|group|new|details|search|settings|sync|heim`,
  * `--ez dark true` or `--es theme dark|light|system`)
  * for verifying E Ink layout and navigation without touching real SMS/MMS.
  */
@@ -185,6 +185,7 @@ class DemoActivity : ComponentActivity() {
                             },
                             onOpenThread = { activeScreen = "chat" },
                         )
+                        "heim" -> HeimScreen(running = true, preview = true) { activeScreen = "settings" }
                         "sync" -> DesktopSyncScreen(
                             state = UiSyncState(
                                 enabled = true,
@@ -217,6 +218,7 @@ class DemoActivity : ComponentActivity() {
                             onBack = { activeScreen = "list" },
                             onRequestDefaultSms = {},
                             onOpenDesktopSync = { activeScreen = "sync" },
+                            onHome = { activeScreen = "heim" },
                             onToggleNotifications = {},
                             onCycleAppearance = {
                                 demoAppearance = demoAppearance.next()

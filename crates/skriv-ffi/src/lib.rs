@@ -32,6 +32,28 @@ fn ffi_err(e: impl std::fmt::Display) -> SkrivFfiError {
     }
 }
 
+/// Foreground, user-initiated phone setup. Only the Android UI selects an operation.
+#[export]
+pub fn phone_home(
+    data_dir: String,
+    action: String,
+    input: String,
+) -> Result<String, SkrivFfiError> {
+    if !matches!(
+        action.as_str(),
+        "start-client" | "confirm-client" | "discard-client"
+    ) {
+        return Err(ffi_err("Unsupported connection request"));
+    }
+    let home = atlify_heim::Home::new(std::path::Path::new(&data_dir), atlify_heim::App::Skriv);
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(ffi_err)?
+        .block_on(home.phone_action(&action, input))
+        .map_err(ffi_err)
+}
+
 #[data]
 #[derive(Clone, Debug)]
 pub struct FfiAttachmentMeta {
@@ -444,6 +466,7 @@ impl From<FfiContact> for Contact {
 
 #[export]
 pub struct SkrivNode {
+    home: atlify_heim::Home,
     rt: Runtime,
     store: SkrivStore,
     bridge: Arc<dyn PhoneBridge>,
@@ -454,6 +477,32 @@ pub struct SkrivNode {
 
 #[export]
 impl SkrivNode {
+    pub fn import_heim(&self, bytes: Vec<u8>) -> Result<String, SkrivFfiError> {
+        self.home.import(&bytes).map_err(ffi_err)
+    }
+    pub fn heim_device(&self) -> Result<String, SkrivFfiError> {
+        if !self.home.configured() {
+            return Ok(String::new());
+        }
+        self.home.device().map_err(ffi_err)
+    }
+    pub fn heim_enabled(&self) -> bool {
+        self.home.enabled()
+    }
+    pub fn enable_heim(&self, on: bool) -> Result<(), SkrivFfiError> {
+        self.home.set_enabled(on).map_err(ffi_err)
+    }
+    pub fn sync_heim(&self) -> Result<String, SkrivFfiError> {
+        let server = self
+            .server
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| ffi_err("Start desktop sync first"))?;
+        let report = self.rt.block_on(server.sync_heim()).map_err(ffi_err)?;
+        serde_json::to_string(&report).map_err(ffi_err)
+    }
+
     pub fn open(
         data_dir: String,
         phone_name: String,
@@ -467,6 +516,7 @@ impl SkrivNode {
             .map_err(ffi_err)?;
         let store = SkrivStore::open(&data_dir).map_err(ffi_err)?;
         Ok(Self {
+            home: atlify_heim::Home::new(store.data_dir(), atlify_heim::App::Skriv),
             rt,
             store,
             bridge: Arc::new(BridgeAdapter(callback)),

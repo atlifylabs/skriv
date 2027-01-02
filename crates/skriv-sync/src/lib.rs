@@ -2,6 +2,7 @@
 
 pub mod auth;
 pub mod client;
+pub mod heim;
 pub mod server;
 
 use std::path::Path;
