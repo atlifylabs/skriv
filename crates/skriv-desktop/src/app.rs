@@ -3416,7 +3416,7 @@ impl SkrivDesktopApp {
         };
 
         let win_w = f32::from(window.viewport_size().width).max(600.0);
-        let pill_w = (win_w * 0.36).clamp(200.0, 320.0);
+        let pill_w = atlify_gpui::search::width(win_w);
         // TitleBar starts our child at x = 80px on macOS (traffic lights) and 12px on Windows/Linux
         let bar_x0 = if cfg!(target_os = "macos") {
             80.0
@@ -3552,74 +3552,31 @@ impl SkrivDesktopApp {
                 )
                 // Center: absolute-pinned search pill at exact window W/2 (0px shift, exact 8px clearance)
                 .child(
-                    div()
-                        .id("nav-global-search")
-                        .track_focus(&self.focus_for("nav-global-search", cx))
-                        .absolute()
-                        .left(px(pill_left_rel))
-                        .top((self.sp(38.) - self.sp(25.)) * 0.5)
-                        .w(px(pill_w))
-                        .h(self.sp(25.))
-                        .occlude()
-                        .cursor_pointer()
-                        .px_2p5()
-                        .rounded(px(7.))
-                        .bg(p.bg_surface)
-                        .border_1()
-                        .border_color(p.border_hairline)
-                        .hover(move |s| s.bg(p.bg_surface_hover).border_color(p.border_strong))
-                        .focus_visible(focus_ring(p))
-                        .tooltip(tip_string(format!(
-                            "Search conversations, messages & commands ({K_SEARCH})"
-                        )))
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.open_quick_switcher(window, cx);
-                        }))
-                        .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
+                    atlify_gpui::search::trigger(
+                        p,
+                        pill_left_rel + pill_w / 2.,
+                        f32::from(self.sp(38.)),
+                        pill_w,
+                        self.ui_scale,
+                        "Search conversations & messages…",
+                        K_SEARCH,
+                    )
+                    .track_focus(&self.focus_for("nav-global-search", cx))
+                    .focus_visible(focus_ring(p))
+                    .tooltip(tip_string(format!(
+                        "Search conversations, messages & commands ({K_SEARCH})"
+                    )))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_quick_switcher(window, cx);
+                    }))
+                    .on_key_down(cx.listener(
+                        |this, ev: &KeyDownEvent, window, cx| {
                             if is_activate_key(ev) {
                                 this.open_quick_switcher(window, cx);
                                 cx.stop_propagation();
                             }
-                        }))
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap_2()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .min_w_0()
-                                .child(icons::search(12. * self.ui_scale, p.fg_muted))
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .line_height(rems(14. / 16.))
-                                        .text_color(p.fg_muted)
-                                        .truncate()
-                                        .child("Search conversations & messages…"),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .flex_shrink_0()
-                                .h(self.sp(17.))
-                                .px_1p5()
-                                .rounded(px(4.))
-                                .bg(p.bg_canvas)
-                                .border_1()
-                                .border_color(p.border_hairline)
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .font_family(MONO_FONT_FAMILY)
-                                .text_size(rems(10. / 16.))
-                                .line_height(rems(10. / 16.))
-                                .text_color(p.fg_muted)
-                                .child(K_SEARCH),
-                        ),
+                        },
+                    )),
                 )
                 // Right: optional update indicator pill + settings button
                 .child(
@@ -8009,10 +7966,7 @@ impl SkrivDesktopApp {
                                                         }
                                                         let selected = i == active_idx;
                                                         let action = item.action.clone();
-                                                        let match_style = HighlightStyle {
-                                                            color: Some(p.accent_amber),
-                                                            ..Default::default()
-                                                        };
+                                                        let match_style = atlify_gpui::search::match_style(p);
                                                         let title_el = highlighted_inline_text(
                                                             item.title,
                                                             &qj_query,
@@ -10013,29 +9967,7 @@ fn reveal_file_in_folder(path: &Path) -> anyhow::Result<()> {
     }
 }
 
-/// Find merged, non-overlapping case-insensitive byte ranges for all whitespace-separated
-/// tokens of `query` inside `text`.
-fn find_multi_token_ranges(text: &str, query: &str) -> Vec<std::ops::Range<usize>> {
-    let mut raw: Vec<std::ops::Range<usize>> = Vec::new();
-    for tok in query.split_whitespace() {
-        raw.extend(find_match_ranges(text, tok));
-    }
-    if raw.is_empty() {
-        return raw;
-    }
-    raw.sort_by_key(|r| (r.start, r.end));
-    let mut merged: Vec<std::ops::Range<usize>> = Vec::with_capacity(raw.len());
-    for r in raw {
-        if let Some(last) = merged.last_mut()
-            && r.start <= last.end
-        {
-            last.end = last.end.max(r.end);
-            continue;
-        }
-        merged.push(r);
-    }
-    merged
-}
+use atlify_gpui::search::{find_match_ranges, find_multi_token_ranges, highlighted_inline_text};
 
 /// Flatten newlines for single-line search snippets and shift the window around the first match
 /// if it occurs deep inside a long message so the bold matched word is always visible.
@@ -10063,55 +9995,6 @@ fn excerpt_around_match(text: &str, query: &str) -> String {
         .map(|(i, _)| i)
         .unwrap_or(0);
     format!("…{}", flat[byte_start..].trim_start())
-}
-
-fn highlighted_inline_text(text: String, query: &str, style: HighlightStyle) -> AnyElement {
-    if query.is_empty() {
-        return text.into_any_element();
-    }
-    let ranges = find_multi_token_ranges(&text, query);
-    if ranges.is_empty() {
-        return text.into_any_element();
-    }
-    StyledText::new(text)
-        .with_highlights(ranges.into_iter().map(move |r| (r, style)))
-        .into_any_element()
-}
-
-/// Find all non-overlapping case-insensitive byte ranges of `query` inside `text`,
-/// guaranteed to fall on valid UTF-8 character boundaries of `text`.
-fn find_match_ranges(text: &str, query: &str) -> Vec<std::ops::Range<usize>> {
-    let q_chars: Vec<char> = query.to_lowercase().chars().collect();
-    if q_chars.is_empty() {
-        return Vec::new();
-    }
-    let mut lowered_chars: Vec<char> = Vec::with_capacity(text.len());
-    let mut char_to_orig_start: Vec<usize> = Vec::with_capacity(text.len());
-    let mut char_to_orig_end: Vec<usize> = Vec::with_capacity(text.len());
-    for (byte_idx, ch) in text.char_indices() {
-        let byte_end = byte_idx + ch.len_utf8();
-        for lc in ch.to_lowercase() {
-            lowered_chars.push(lc);
-            char_to_orig_start.push(byte_idx);
-            char_to_orig_end.push(byte_end);
-        }
-    }
-    let qlen = q_chars.len();
-    let mut out = Vec::new();
-    let mut i = 0usize;
-    while i + qlen <= lowered_chars.len() {
-        if lowered_chars[i..i + qlen] == q_chars[..] {
-            let start = char_to_orig_start[i];
-            let end = char_to_orig_end[i + qlen - 1];
-            if start < end && text.is_char_boundary(start) && text.is_char_boundary(end) {
-                out.push(start..end);
-            }
-            i += qlen;
-        } else {
-            i += 1;
-        }
-    }
-    out
 }
 
 fn selectable_plain(id: impl Into<ElementId>, text: &str) -> TextView {
