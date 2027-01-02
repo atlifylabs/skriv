@@ -150,10 +150,7 @@ impl ProtocolHandler for ReversePairHandler {
             }
             let _ = self
                 .events
-                .send(DesktopEvent::Notice(format!(
-                    "Paired with {}",
-                    req.phone_name
-                )))
+                .send(DesktopEvent::Notice("Phone paired".into()))
                 .await;
             self.show_connecting.store(true, Ordering::SeqCst);
             self.wake.notify_one();
@@ -396,7 +393,12 @@ impl SkrivDesktopEngine {
     }
 
     pub fn paired_phone_name(&self) -> Option<String> {
-        self.inner.store.get_meta(META_PHONE_NAME).ok().flatten()
+        self.inner
+            .store
+            .get_meta(META_PHONE_NAME)
+            .ok()
+            .flatten()
+            .map(|_| "Phone".into())
     }
 
     pub fn is_paired(&self) -> bool {
@@ -459,7 +461,7 @@ impl SkrivDesktopEngine {
                 self.inner.store.set_meta(META_LAST_SEQ, "0")?;
                 self.inner.show_connecting.store(true, Ordering::SeqCst);
                 self.inner.wake.notify_one();
-                Ok(phone_name)
+                Ok("Phone".into())
             }
             PairResponse::Rejected { reason } => bail!("Pairing rejected: {reason}"),
         }
@@ -1104,12 +1106,7 @@ async fn sync_loop(inner: Arc<ClientInner>) {
             }
         };
 
-        let phone_name = inner
-            .store
-            .get_meta(META_PHONE_NAME)
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| "Mudita Kompakt".into());
+        let phone_name = String::from("Phone");
 
         // Only show "Connecting…" on startup, pairing, mode switch, or explicit Reconnect —
         // silent background retries while Offline stay calmly on "Offline" without flickering.

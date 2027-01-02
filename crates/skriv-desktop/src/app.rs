@@ -574,12 +574,12 @@ impl SkrivDesktopApp {
         if std::env::var("SKRIV_DEMO").ok().as_deref() == Some("1") {
             app.load_demo_data(cx);
             app.connection = ConnectionState::Connected {
-                phone_name: "Mudita Kompakt".into(),
+                phone_name: "Phone".into(),
                 direct: true,
                 rtt_ms: Some(4),
             };
             app.phone_status = Some(PhoneStatus {
-                phone_name: "Mudita Kompakt".into(),
+                phone_name: "Phone".into(),
                 my_number: None,
                 battery_pct: Some(84),
                 charging: false,
@@ -2927,7 +2927,7 @@ impl SkrivDesktopApp {
         let ticket = self.ticket_input.read(cx).value().trim().to_string();
         if ticket.is_empty() {
             self.banner_message = Some((
-                "Paste a skriv-pair:… ticket from your Kompakt first.".into(),
+                "Paste a skriv-pair:… ticket from your phone first.".into(),
                 true,
             ));
             cx.notify();
@@ -2935,7 +2935,7 @@ impl SkrivDesktopApp {
         }
         let dev_name = self.device_name_input.read(cx).value().trim().to_string();
         self.pairing_busy = true;
-        self.banner_message = Some(("Connecting to Mudita Kompakt over Iroh…".into(), false));
+        self.banner_message = Some(("Connecting to your phone…".into(), false));
         self.ticket_input
             .update(cx, |st, cx| st.set_value("", window, cx));
 
@@ -3204,7 +3204,7 @@ impl SkrivDesktopApp {
             client_msg_id: None,
             sender: String::new(),
             sender_name: None,
-            body: "Yes! Packing the thermos and Kompakt now.".into(),
+            body: "Yes! Packing my thermos and phone now.".into(),
             timestamp_ms: now - 300_000,
             incoming: false,
             is_mms: false,
@@ -3347,7 +3347,7 @@ impl SkrivDesktopApp {
             ConnectionState::Unpaired => (
                 p.fg_muted,
                 "Unpaired".to_string(),
-                "Pair your Mudita Kompakt in Settings".to_string(),
+                "Pair your phone in Settings".to_string(),
             ),
             ConnectionState::Connecting => (
                 p.accent_amber,
@@ -4483,13 +4483,13 @@ impl SkrivDesktopApp {
                                     .text_xl()
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(p.fg_primary)
-                                    .child("Pair your Mudita Kompakt"),
+                                    .child("Pair your phone"),
                             )
                             .child(
                                 div()
                                     .text_sm()
                                     .text_color(p.fg_muted)
-                                    .child("Open Skriv → Settings → Desktop Sync → Scan desktop QR on your Kompakt."),
+                                    .child("Open Skriv → Settings → Desktop Sync → Scan desktop QR on your phone."),
                             ),
                     )
                     .child(
@@ -8211,7 +8211,7 @@ impl SkrivDesktopApp {
                 let phone = self
                     .engine
                     .paired_phone_name()
-                    .unwrap_or_else(|| "Mudita Kompakt".into());
+                    .unwrap_or_else(|| "Phone".into());
                 let my_id = self.engine.endpoint_id();
                 let short_id = if my_id.len() > 14 {
                     format!("{}…{}", &my_id[..6], &my_id[my_id.len() - 6..])
@@ -9353,7 +9353,7 @@ impl SkrivDesktopApp {
                                                                     .text_xs()
                                                                     .text_color(p.fg_muted)
                                                                     .child(
-                                                                        "Scan in Skriv on Kompakt → Desktop Sync",
+                                                                        "On your phone, open Skriv → Settings → Desktop Sync",
                                                                     ),
                                                             ),
                                                     )

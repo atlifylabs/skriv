@@ -29,11 +29,11 @@ HTTP_TIMEOUT = 30
 
 SYSTEM_PROMPT = (
     "You write concise, factual, user-facing release notes for Skriv, a local-first "
-    "SMS/MMS messaging app for Mudita Kompakt (Android) and desktop (Windows, macOS, Linux).\n"
+    "SMS/MMS messaging app for Android phones and desktop (Windows, macOS, Linux).\n"
     "Rules:\n"
     "- Output Markdown starting with `### What's changed` followed by 2 to 6 bullet points.\n"
     "- Start each bullet with a short **bold lead-in:** followed by a plain-English summary.\n"
-    "- Focus on user-visible fixes and features across Desktop and Kompakt. Omit trivial "
+    "- Focus on user-visible fixes and features across desktop and phone. Omit trivial "
     "version-bump or internal CI commits unless there are no user-facing changes.\n"
     "- Be strictly faithful to the provided commits and diff summary; never invent features.\n"
     "- Do not wrap the response in code fences or add a release title/preamble.\n"

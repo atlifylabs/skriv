@@ -91,7 +91,7 @@ Skriv reads `skriv-pair:` tickets and negotiates `/kongeskog/skriv/pair/1` or `/
 ## Technical Notes
 
 - **Relays & Direct mode:** Official builds connect to `relay-us-west.atlify.com` and `relay-eu-central.atlify.com` using `ATLIFY_RELAY_TOKEN` for NAT discovery before upgrading to direct QUIC. Enabling **Local / Direct only** disables relays completely; source builds without a token fall back to Iroh's public default relays.
-- **MuditaOS DuraSpeed:** For reliable background SMS delivery on Mudita Kompakt, allow Skriv under **Settings > Background delivery > Open DuraSpeed**.
+- **MuditaOS DuraSpeed:** For reliable background SMS delivery on phones running MuditaOS, allow Skriv under **Settings > Background delivery > Open DuraSpeed**.
 - **macOS unsigned builds:** Release DMGs are ad-hoc signed. If Gatekeeper flags first launch, allow it in **System Settings > Privacy & Security** or run `xattr -cr /Applications/Skriv.app`.
 - **Local SDK linking:** Run `../standards/scripts/link-local.sh on` to develop against a sibling `../sdk` checkout (`off` before committing).
 - **Screenshots:** The standalone preview uses light and dark pairs in `docs/screenshots/`. Keep both themes and every draft frame in sync with [the website captures](https://github.com/atlifylabs/web/tree/main/public/media/skriv).

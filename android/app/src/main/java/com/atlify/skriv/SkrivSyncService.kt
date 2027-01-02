@@ -10,7 +10,6 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
 import android.os.BatteryManager
-import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -112,7 +111,7 @@ class SkrivSyncService : Service() {
         scope.launch {
             runCatching {
                 val dataDir = File(filesDir, "skriv-sync").apply { mkdirs() }.absolutePath
-                val model = Build.MODEL?.ifBlank { "Mudita Kompakt" } ?: "Mudita Kompakt"
+                val model = "Phone"
                 val callback = object : FfiPhoneCallback {
                     override fun onSendSms(
                         clientMsgId: String,
@@ -354,7 +353,7 @@ class SkrivSyncService : Service() {
         runCatching {
             n.updatePhoneStatus(
                 FfiPhoneStatus(
-                    phoneName = Build.MODEL ?: "Mudita Kompakt",
+                    phoneName = "Phone",
                     myNumber = null,
                     batteryPct = pct,
                     charging = charging,

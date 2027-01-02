@@ -95,7 +95,7 @@ class DemoActivity : ComponentActivity() {
         )
         val baseChat = listOf(
             UiMessage("sms:1", 1, "+15551112222", "Maya Lin", "Are we still on for 7am tomorrow?", "14:18", "Today", 1_700_000_000_000, true, false, UiMessageStatus.Received),
-            UiMessage("sms:2", 1, "", null, "Yes! Packing the thermos and Kompakt now.", "14:20", "Today", 1_700_000_060_000, false, false, UiMessageStatus.Delivered),
+            UiMessage("sms:2", 1, "", null, "Yes! Packing my thermos and phone now.", "14:20", "Today", 1_700_000_060_000, false, false, UiMessageStatus.Delivered),
             UiMessage(
                 "sms:2b", 1, "", null, "Grabbed extra mugs too — see you at the gate.", "14:20", "Today", 1_700_000_090_000, false, false, UiMessageStatus.Delivered,
                 reactions = listOf(UiReaction("❤️", 1, false, listOf("Maya Lin"))),

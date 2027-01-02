@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Skriv — SMS &amp; MMS for Mudita Kompakt</title>
-  <meta name="description" content="Minimal E-Ink SMS and MMS app for the Mudita Kompakt with direct peer-to-peer sync to Windows, macOS, and Linux." />
+  <title>Skriv — SMS &amp; MMS for your phone</title>
+  <meta name="description" content="Minimal E-Ink SMS and MMS app for your phone with direct peer-to-peer sync to Windows, macOS, and Linux." />
   <link rel="canonical" href="https://www.atlify.com/skriv" />
   <link rel="icon" type="image/png" href="icon.png" />
   <style>
@@ -515,12 +515,12 @@
 
   <main>
     <div class="container intro">
-      <h1>SMS &amp; MMS for Mudita Kompakt, synced to your desktop.</h1>
+      <h1>SMS &amp; MMS on your phone and desktop.</h1>
       <p>
-        An E-Ink messaging app for the Mudita Kompakt paired directly to a native desktop client for Windows, macOS, and Linux. Scan a QR code once to read and reply from your computer. No accounts or cloud servers are needed.
+        An E-Ink messaging app for your phone paired directly to a native desktop client for Windows, macOS, and Linux. Scan a QR code once to read and reply from your computer. No accounts or cloud servers are needed.
       </p>
       <div class="actions">
-        <a id="download-apk" class="btn btn-primary" href="https://github.com/atlifylabs/skriv/releases/download/v0.2.0/skriv-0.2.0-android-arm64.apk">Download Kompakt APK</a>
+        <a id="download-apk" class="btn btn-primary" href="https://github.com/atlifylabs/skriv/releases/download/v0.2.0/skriv-0.2.0-android-arm64.apk">Download Android APK</a>
         <a class="btn" href="#download">Desktop downloads</a>
         <a class="btn" href="https://github.com/atlifylabs/skriv">Source code</a>
       </div>
@@ -535,7 +535,7 @@
             </picture>
         <picture>
               <source media="(prefers-color-scheme: dark)" srcset="screenshots/draft-4-dark.png" />
-              <img src="screenshots/draft-4-light.png" alt="The same draft on Mudita Kompakt" width="480" height="752" />
+              <img src="screenshots/draft-4-light.png" alt="The same draft on your phone" width="480" height="752" />
             </picture>
       </div>
       <button class="theme-btn" id="demo-playback" type="button" hidden>Pause demo</button>
@@ -547,7 +547,7 @@
         <div class="details-list">
           <div class="detail-item">
             <h3>Built for E-Ink</h3>
-            <p>High-contrast monochrome interface designed for the Kompakt display, with no animations and clean scrolling.</p>
+            <p>High-contrast monochrome interface designed for E-Ink phone displays, with no animations and clean scrolling.</p>
           </div>
           <div class="detail-item">
             <h3>Direct peer-to-peer sync</h3>
@@ -606,14 +606,14 @@
               <!-- Dual-region Atlify Relay mesh link -->
               <line id="relayMeshLine" x1="365" y1="68" x2="515" y2="68" stroke="var(--fg-muted)" stroke-width="1.2" stroke-dasharray="4 4" />
 
-              <!-- Relay path: Kompakt -> US West Relay -> Desktop -->
+              <!-- Relay path: Phone -> US West Relay -> Desktop -->
               <path id="pathRelayLeft" d="M 162 184 C 195 102, 265 70, 326 68" fill="none" stroke="#3b82f6" stroke-width="2" stroke-opacity="0.7" />
               <path id="pathRelayRight" d="M 404 68 C 495 70, 645 96, 718 184" fill="none" stroke="#3b82f6" stroke-width="2" stroke-opacity="0.7" />
               <!-- Secondary EU Central relay standby curves -->
               <path id="pathRelayEuL" d="M 168 188 C 260 112, 420 96, 518 76" fill="none" stroke="var(--fg-muted)" stroke-width="1" stroke-dasharray="3 4" stroke-opacity="0.55" />
               <path id="pathRelayEuR" d="M 594 76 C 652 94, 696 132, 720 184" fill="none" stroke="var(--fg-muted)" stroke-width="1" stroke-dasharray="3 4" stroke-opacity="0.55" />
 
-              <!-- Direct P2P path: Kompakt <-> Desktop -->
+              <!-- Direct P2P path: Phone <-> Desktop -->
               <path id="pathDirect" d="M 184 212 L 696 212" fill="none" stroke="#22c55e" stroke-width="2.4" stroke-opacity="0.16" />
               <!-- NAT hole-punch probe arcs -->
               <path id="pathPunchL" d="M 184 212 L 432 212" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 5" stroke-opacity="0" />
@@ -649,14 +649,14 @@
                 <text x="26" y="39" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Frankfurt</text>
               </g>
 
-              <!-- Left Device: Mudita Kompakt -->
+              <!-- Left Device: Phone -->
               <g transform="translate(40, 166)">
                 <rect width="144" height="92" rx="12" fill="var(--surface)" stroke="var(--fg-muted)" stroke-width="1.5" />
-                <!-- Mini Kompakt silhouette -->
+                <!-- Mini Phone silhouette -->
                 <rect x="16" y="20" width="28" height="46" rx="5" fill="var(--bg)" stroke="var(--fg-muted)" stroke-width="1.3" />
                 <rect x="19" y="26" width="22" height="31" rx="1" fill="var(--fg)" />
                 <circle cx="30" cy="61.5" r="1.4" fill="var(--fg-muted)" />
-                <text x="54" y="36" fill="var(--fg)" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="600">Kompakt</text>
+                <text x="54" y="36" fill="var(--fg)" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="13" font-weight="600">Phone</text>
                 <text x="54" y="52" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Skriv SMS</text>
                 <text x="54" y="68" fill="var(--fg-muted)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Ed25519 ID</text>
               </g>
@@ -692,7 +692,7 @@
           <div class="phase-caption-stack" id="phaseCaptionStack" aria-live="polite">
             <p class="phase-caption-item active" data-caption="0">When your phone and computer are on different networks, they connect immediately through the closest Atlify relay over end-to-end encrypted QUIC while discovering each other’s public addresses.</p>
             <p class="phase-caption-item" data-caption="1">Both devices fire coordinated UDP probes across their NAT firewalls while encrypted traffic keeps flowing through the relay with zero interruption.</p>
-            <p class="phase-caption-item" data-caption="2">A direct encrypted QUIC tunnel locks in between your Kompakt and desktop. The Atlify relay drops to standby — messages and photos stream straight device-to-device.</p>
+            <p class="phase-caption-item" data-caption="2">A direct encrypted QUIC tunnel locks in between your phone and desktop. The Atlify relay drops to standby — messages and photos stream straight device-to-device.</p>
             <p class="phase-caption-item" data-caption="3">With Local / Direct only enabled in Settings, Iroh relays are disabled completely. Devices sync strictly over direct connections such as your home Wi-Fi.</p>
           </div>
         </div>
@@ -720,7 +720,7 @@
 
         <div class="tabs">
           <button class="tab-btn active" data-tab="desktop" type="button">Desktop</button>
-          <button class="tab-btn" data-tab="kompakt" type="button">Mudita Kompakt</button>
+          <button class="tab-btn" data-tab="phone" type="button">Phone</button>
         </div>
 
         <div id="tab-desktop" class="desktop-gallery">
@@ -754,39 +754,39 @@
           </figure>
         </div>
 
-        <div id="tab-kompakt" class="phone-gallery hidden">
+        <div id="tab-phone" class="phone-gallery hidden">
           <figure>
             <div class="frame-phone"><picture>
-              <source media="(prefers-color-scheme: dark)" srcset="screenshots/kompakt-inbox-dark.png" />
-              <img src="screenshots/kompakt-inbox-light.png" alt="Kompakt Inbox" width="480" height="752" loading="lazy" />
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/phone-inbox-dark.png" />
+              <img src="screenshots/phone-inbox-light.png" alt="Phone Inbox" width="480" height="752" loading="lazy" />
             </picture></div>
             <figcaption>Inbox</figcaption>
           </figure>
           <figure>
             <div class="frame-phone"><picture>
-              <source media="(prefers-color-scheme: dark)" srcset="screenshots/kompakt-chat-dark.png" />
-              <img src="screenshots/kompakt-chat-light.png" alt="Kompakt Conversation" width="480" height="752" loading="lazy" />
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/phone-chat-dark.png" />
+              <img src="screenshots/phone-chat-light.png" alt="Phone Conversation" width="480" height="752" loading="lazy" />
             </picture></div>
             <figcaption>Conversation</figcaption>
           </figure>
           <figure>
             <div class="frame-phone"><picture>
-              <source media="(prefers-color-scheme: dark)" srcset="screenshots/kompakt-group-dark.png" />
-              <img src="screenshots/kompakt-group-light.png" alt="Kompakt Group MMS" width="480" height="752" loading="lazy" />
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/phone-group-dark.png" />
+              <img src="screenshots/phone-group-light.png" alt="Phone Group MMS" width="480" height="752" loading="lazy" />
             </picture></div>
             <figcaption>Group MMS</figcaption>
           </figure>
           <figure>
             <div class="frame-phone"><picture>
-              <source media="(prefers-color-scheme: dark)" srcset="screenshots/kompakt-sync-dark.png" />
-              <img src="screenshots/kompakt-sync-light.png" alt="Kompakt Desktop Sync" width="480" height="752" loading="lazy" />
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/phone-sync-dark.png" />
+              <img src="screenshots/phone-sync-light.png" alt="Phone Desktop Sync" width="480" height="752" loading="lazy" />
             </picture></div>
             <figcaption>Desktop sync</figcaption>
           </figure>
           <figure>
             <div class="frame-phone"><picture>
-              <source media="(prefers-color-scheme: dark)" srcset="screenshots/kompakt-settings-dark.png" />
-              <img src="screenshots/kompakt-settings-light.png" alt="Kompakt Settings" width="480" height="752" loading="lazy" />
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/phone-settings-dark.png" />
+              <img src="screenshots/phone-settings-light.png" alt="Phone Settings" width="480" height="752" loading="lazy" />
             </picture></div>
             <figcaption>Settings</figcaption>
           </figure>
@@ -801,7 +801,7 @@
         <div class="dl-list">
           <div class="dl-row">
             <div>
-              <div class="dl-name">Mudita Kompakt</div>
+              <div class="dl-name">Phone</div>
               <div class="dl-meta">Android 12+ · arm64-v8a</div>
             </div>
             <a id="dl-android" class="dl-link" href="https://github.com/atlifylabs/skriv/releases/download/v0.2.0/skriv-0.2.0-android-arm64.apk">skriv-0.2.0-android-arm64.apk</a>
@@ -877,7 +877,7 @@
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const frames = [
       ['desktop-draft-4', 'draft-4', 3000],
-      ['desktop', 'kompakt-chat', 1250],
+      ['desktop', 'phone-chat', 1250],
       ['desktop-draft-1', 'draft-1', 700],
       ['desktop-draft-2', 'draft-2', 850],
       ['desktop-draft-3', 'draft-3', 850],
@@ -919,7 +919,7 @@
         btn.classList.add('active');
         const target = btn.dataset.tab;
         document.getElementById('tab-desktop').classList.toggle('hidden', target !== 'desktop');
-        document.getElementById('tab-kompakt').classList.toggle('hidden', target !== 'kompakt');
+        document.getElementById('tab-phone').classList.toggle('hidden', target !== 'phone');
       });
     });
 
@@ -1151,7 +1151,7 @@
           packets[3].setAttribute('filter', 'url(#glowAmber)');
           packets[3].setAttribute('opacity', '1');
         } else {
-          // Direct P2P or Local-only streaming straight between Kompakt and Desktop
+          // Direct P2P or Local-only streaming straight between Phone and Desktop
           placeOnDirect(packets[0], (sec * 0.65) % 1, false);
           placeOnDirect(packets[1], ((sec * 0.65) + 0.5) % 1, false);
           placeOnDirect(packets[2], ((sec * 0.65) + 0.25) % 1, true);
