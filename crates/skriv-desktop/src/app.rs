@@ -8511,28 +8511,7 @@ impl SkrivDesktopApp {
                                                     .child("Desktop alerts for incoming messages"),
                                             ),
                                     )
-                                    .child(
-                                        div()
-                                            .w(px(34.))
-                                            .h(px(18.))
-                                            .rounded(px(999.))
-                                            .p(px(2.))
-                                            .bg(if notifs_on {
-                                                p.accent_green
-                                            } else {
-                                                p.border_strong
-                                            })
-                                            .flex()
-                                            .items_center()
-                                            .when(notifs_on, |el| el.justify_end())
-                                            .when(!notifs_on, |el| el.justify_start())
-                                            .child(
-                                                div()
-                                                    .size(px(14.))
-                                                    .rounded_full()
-                                                    .bg(rgb(0xFFFFFF)),
-                                            ),
-                                    )
+                                    .child(atlify_gpui::switch_track(notifs_on, p))
                             })
                             .child(div().w_full().h(px(1.)).bg(p.border_hairline))
                             // Updates status & action row
@@ -8661,28 +8640,7 @@ impl SkrivDesktopApp {
                                                     ),
                                             ),
                                     )
-                                    .child(
-                                        div()
-                                            .w(px(34.))
-                                            .h(px(18.))
-                                            .rounded(px(999.))
-                                            .p(px(2.))
-                                            .bg(if auto_on {
-                                                p.accent_green
-                                            } else {
-                                                p.border_strong
-                                            })
-                                            .flex()
-                                            .items_center()
-                                            .when(auto_on, |el| el.justify_end())
-                                            .when(!auto_on, |el| el.justify_start())
-                                            .child(
-                                                div()
-                                                    .size(px(14.))
-                                                    .rounded_full()
-                                                    .bg(rgb(0xFFFFFF)),
-                                            ),
-                                    )
+                                    .child(atlify_gpui::switch_track(auto_on, p))
                             })
                             .child(div().w_full().h(px(1.)).bg(p.border_hairline))
                             // Keyboard shortcuts row
@@ -9102,32 +9060,7 @@ impl SkrivDesktopApp {
                                                                         ),
                                                                 )
                                                                 .child(
-                                                                    div()
-                                                                        .w(px(34.))
-                                                                        .h(px(18.))
-                                                                        .rounded(px(999.))
-                                                                        .p(px(2.))
-                                                                        .bg(if is_direct_only {
-                                                                            p.accent_green
-                                                                        } else {
-                                                                            p.border_strong
-                                                                        })
-                                                                        .flex()
-                                                                        .items_center()
-                                                                        .when(
-                                                                            is_direct_only,
-                                                                            |el| el.justify_end(),
-                                                                        )
-                                                                        .when(
-                                                                            !is_direct_only,
-                                                                            |el| el.justify_start(),
-                                                                        )
-                                                                        .child(
-                                                                            div()
-                                                                                .size(px(14.))
-                                                                                .rounded_full()
-                                                                                .bg(rgb(0xFFFFFF)),
-                                                                        ),
+                                                                    atlify_gpui::switch_track(is_direct_only, p),
                                                                 ),
                                                         )
                                                         .child(

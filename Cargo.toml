@@ -22,10 +22,10 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 # Development preview. Switch to the SDK release tag before shipping.
-atlify-heim = { git = "https://github.com/atlifylabs/sdk", rev = "9f006f99d18c179b75170c9eeb531d053c0ba8f1" }
+atlify-heim = { git = "https://github.com/atlifylabs/sdk", rev = "86831a9b3311f512a0b73f6b92981773c44e4bcc" }
 anyhow = "1"
 async-channel = "2"
-atlify-gpui = { git = "https://github.com/atlifylabs/sdk", rev = "9f006f99d18c179b75170c9eeb531d053c0ba8f1", features = ["heim"] }
+atlify-gpui = { git = "https://github.com/atlifylabs/sdk", rev = "86831a9b3311f512a0b73f6b92981773c44e4bcc", features = ["heim"] }
 atlify-net = { git = "https://github.com/atlifylabs/sdk", tag = "v0.1.0" }
 atlify-updater = { git = "https://github.com/atlifylabs/sdk", tag = "v0.1.0" }
 boltffi = "0.32.1"
